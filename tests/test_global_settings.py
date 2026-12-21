@@ -36,7 +36,7 @@ class GlobalSettingsTests(unittest.TestCase):
         is a submenu of AUDIO; BACK and the footswitch go up one level, back to
         the entry that was opened."""
         c=self.lib;self.open_settings()
-        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,5))
+        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,6))
         rows={}
         for top in range(4):
             settings_nav.top(c);settings_nav.turn_to(c,top);c.ge_press()
