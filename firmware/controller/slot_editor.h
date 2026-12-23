@@ -460,6 +460,7 @@ static void settings_value(unsigned row,char out[24])
     case SET_LED_ON:{const char *t=led_on_names[globals.led_on];while(*t)*q++=*t++;*q=0;break;}
     case SET_LED_OFF:{const char *t=led_off_names[globals.led_off];while(*t)*q++=*t++;*q=0;break;}
     case SET_CHAIN:{const char *t=globals.chain_size==0u?"SMALL":globals.chain_size==2u?"LARGE":"MEDIUM";while(*t)*q++=*t++;*q=0;break;}
+    case SET_METRO:{const char *t=metro_on?"ON":"OFF";while(*t)*q++=*t++;*q=0;break;}
     default:*q=0;
     }
 }
@@ -607,6 +608,10 @@ static void render_stage2b(const char *message)
         list_title(titles[settings_menu],message);
         for(i=first;i<count && i<first+3;++i){
             unsigned e=settings_at(settings_menu,i);
+            if(e==SE_METRO){
+                setting_line(i-first,"METRO",metro_on?"ON":"OFF",i==settings_pos,0,1);
+                continue;
+            }
             if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1);continue;}
             settings_value(e,value);
             setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,0);
@@ -1572,7 +1577,7 @@ static void settings_press(void)
 {
     if(view==SETTINGS){
         unsigned entry=settings_entry();
-        if(entry==SET_METRO){view=METRO;return;}
+        if(entry==SE_METRO){view=METRO;return;}
         if(entry>=SE_AUDIO)settings_select(settings_submenu(entry),0);
         else if(settings_row==SET_BACK)settings_up();
         else if(settings_row==SET_VERSION || settings_row==SET_FIRMWARE){}
