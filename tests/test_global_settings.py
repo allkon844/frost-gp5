@@ -37,25 +37,25 @@ class GlobalSettingsTests(unittest.TestCase):
         the entry that was opened."""
         c=self.lib;self.open_settings()
         self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,6))
-        rows={}
-        for top in range(4):
+       rows={}
+        for top in range(1,5):
             settings_nav.top(c);settings_nav.turn_to(c,top);c.ge_press()
             rows[top]=[]
             for pos in range(c.ge_settings_count()):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
-        self.assertEqual(rows[0][:4]+rows[0][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR,N.USB_REC] if hasattr(c,"ge_monitor_now") else [])+[N.BACK])
-        self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.FOOTSWITCH,N.LIST,N.BRIGHT,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
-        self.assertEqual(rows[2],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
-        self.assertEqual(rows[3],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
-        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # BACK -> top, on SYSTEM
-        settings_nav.turn_to(c,2);c.ge_press();self.assertEqual(c.ge_settings_menu(),5)
-        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,2))   # on TAP TEMPO
-        settings_nav.top(c);settings_nav.turn_to(c,0);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
+        self.assertEqual(rows[1][:4]+rows[1][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR,N.USB_REC] if hasattr(c,"ge_monitor_now") else [])+[N.BACK])
+        self.assertEqual(rows[2],[N.HOME,N.CHAIN,N.FOOTSWITCH,N.LIST,N.BRIGHT,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(rows[3],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
+        self.assertEqual(rows[4],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
+       c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,4))   # BACK -> top, on SYSTEM
+        settings_nav.turn_to(c,3);c.ge_press();self.assertEqual(c.ge_settings_menu(),5)
+        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # on TAP TEMPO
+        settings_nav.top(c);settings_nav.turn_to(c,1);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
         self.assertEqual(c.ge_settings_menu(),4)
         self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(4)],[N.EQ_BASS,N.EQ_MIDDLE,N.EQ_TREBLE,N.BACK])
         c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(1,4))   # BACK -> AUDIO, on GLOBAL EQ
-        c.ge_foot();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))    # footswitch -> top, on AUDIO
+        c.ge_foot();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,1))    # footswitch -> top, on AUDIO
         self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_paint(),0)
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
         self.open_settings();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))   # reopens at the top
