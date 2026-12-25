@@ -213,6 +213,9 @@ static void irl_work(const int32_t *rx,int32_t *tx)
 #endif
 #ifdef FROST_USB_AUDIO
     usb_audio_link_block(in,out,t0);
+#ifdef FROST_IRL_USB_MIX
+    FROST_IRL_USB_MIX(out+FROST_IRL_W_USB);   /* sounds of the controller's own, over the playback block */
+#endif
     out[FROST_IRL_W_INFO]=(int32_t)dsp_ctl_direct_off;
 #endif
     out[FROST_IRL_W_SCALE]=(int32_t)irl.blocks;out[FROST_IRL_W_VERSIONS]=(int32_t)irl.refused;

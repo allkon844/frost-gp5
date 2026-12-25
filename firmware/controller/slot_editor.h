@@ -19,6 +19,10 @@
 #include "setlist.h"
 #include "tuner_client.h"
 #ifdef FROST_IR_LINK
+#ifdef FROST_USB_AUDIO
+static __attribute__((unused)) void metro_mix(int32_t *block);   /* metronome.h */
+#define FROST_IRL_USB_MIX metro_mix
+#endif
 #include "ir_link.h"
 #endif
 #ifdef FROST_DSP_USAGE

@@ -1,8 +1,11 @@
 /* Metronome screen (Global settings -> METRO). Screen and controls only; the click sound is not wired yet.
  * PARA turn: move between the fields, or change the value being edited. PARA press: PLAY/STOP, TAP, or
- * enter / save an edit. PARA hold (BEAT edit): beat on/off. Footswitch: cancel an edit, else leave. */
+ * enter / save an edit. PARA hold (BEAT edit): beat on/off. Footswitch: cancel an edit, else leave.
+ * The click is mixed into the playback block the controller sends to the DSP, so it is heard after the
+ * effects and keeps going on other screens. The tuner silences it. */
 #ifndef FROST_METRONOME_H
 #define FROST_METRONOME_H
+#include "metronome_wood.h"
 #define METRO_BPM_MIN 60u
 #define METRO_BPM_MAX 240u
 #define METRO_HOLD_MS 600u
@@ -15,6 +18,28 @@ static unsigned metro_on,metro_bpm=120u,metro_vol=80u,metro_beats=15u,metro_focu
 static unsigned metro_down,metro_taps,metro_tap_at;
 static uint32_t metro_down_ms,metro_tap_ms[5],metro_turn_ms;
 static int metro_turn_dir,metro_turn_run;
+
+#ifdef FROST_USB_AUDIO
+#define METRO_PERIOD (44100u*60u)     /* one beat: a sample adds the BPM, so the tempo never drifts */
+static int16_t metro_saturate(int32_t v){return (int16_t)(v>32767?32767:v<-32768?-32768:v);}
+/* One block of 64 stereo frames (left in the low half), from the link interrupt. */
+static __attribute__((unused)) void metro_mix(int32_t *block)   /* used with the DSP link */
+{
+    static uint32_t phase,beat,at=METRO_WOOD_FRAMES;static unsigned running;
+    unsigned i;int32_t gain;
+    if(!metro_on || view==TUNER){running=0;at=METRO_WOOD_FRAMES;return;}
+    if(!running){running=1;phase=METRO_PERIOD;beat=3u;}        /* PLAY starts on beat 1, at once */
+    gain=(int32_t)(metro_vol*metro_vol*32768u/10000u);          /* squared: an even-sounding knob */
+    for(i=0;i<64u;++i,phase+=metro_bpm){
+        if(phase>=METRO_PERIOD){phase-=METRO_PERIOD;beat=(beat+1u)&3u;if(metro_beats&(1u<<beat))at=0;}
+        if(at<METRO_WOOD_FRAMES){
+            uint32_t w=(uint32_t)block[i];int32_t c=(metro_wood[at++]*gain)>>15;
+            block[i]=(int32_t)((uint32_t)(uint16_t)metro_saturate((int16_t)w+c)|
+                               ((uint32_t)(uint16_t)metro_saturate((int16_t)(w>>16)+c)<<16));
+        }
+    }
+}
+#endif
 
 static void metro_open(void){metro_focus=METRO_PLAY;metro_editing=0;metro_down=0;metro_taps=0;}
 
