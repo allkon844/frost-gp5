@@ -6,10 +6,10 @@
 #ifndef FROST_METRONOME_H
 #define FROST_METRONOME_H
 #include "metronome_wood.h"
-#define METRO_BPM_MIN 60u
-#define METRO_BPM_MAX 240u
+#define METRO_BPM_MIN 30u
+#define METRO_BPM_MAX 300u
 #define METRO_HOLD_MS 600u
-#define METRO_TAP_TIMEOUT_MS 2000u
+#define METRO_TAP_TIMEOUT_MS 3000u   /* a 30 BPM tap gap is 2000 ms */
 #define METRO_ON COLOR(96,236,255)     /* the active field */
 #define METRO_OFF COLOR(36,132,170)    /* the other fields */
 #define METRO_EDIT COLOR(10,48,68)     /* fill of the field being edited */
