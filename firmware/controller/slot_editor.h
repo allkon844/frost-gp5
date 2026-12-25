@@ -115,7 +115,6 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 static unsigned settings_submenu(unsigned entry){return entry==SE_EQ?SM_EQ:entry==SE_TAP?SM_TAP:SM_AUDIO+entry-SE_AUDIO;}
 static unsigned settings_menu_entry(unsigned menu){return menu==SM_EQ?SE_EQ:menu==SM_TAP?SE_TAP:SE_AUDIO+menu-SM_AUDIO;}
 static unsigned settings_menu,settings_pos;
-static unsigned metro_on, metro_bpm = 120, metro_vol = 70, metro_beat = 0, metro_focus = 0;
 static unsigned factory_stage,settings_row,settings_dirty,settings_confirm,para_down,para_long,current_preset,last_preset_dirty,boot_load_done;
 /* The website's looper (CC 42 on channel 16, midi_control.h): while the page keeps sending it, the footswitch light
  * shows the looper instead of the effect. 0 off, 1 loop mode (nothing recording), 2 recording, 3 overdubbing,
@@ -430,6 +429,7 @@ static void __attribute__((unused)) fx_icon(int x,int y,unsigned type,uint16_t c
     for(r=0;r<FROST_FX_ICON_SIZE;++r)for(c=0;c<FROST_FX_ICON_SIZE;++c)if(frost_fx_icons[type][r*6u+(c>>3)]&(0x80u>>(c&7u)))pixel(x+(int)c,y+(int)r,color);
 }
 #include "chain_view.h"   /* text_big, text_bold, rounded blocks, SIGNAL CHAIN views */
+#include "metronome.h"
 #include "knob_view.h"    /* block settings as knobs */
 /* Font scaled by an integer factor (5x7 glyphs, 6-pixel advance). */
 static void text_center(int y,const char *str,uint16_t color,int scale)
@@ -810,22 +810,7 @@ static void render(void)
     unsigned i;const char *message=editor_message();
     rect(0,0,160,80,BG);
     if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
-    if(view==METRO){
-    char buf[24];
-    text_bold(5,3,"METRONOME",INK);
-    line(4,12,155,12,WIRE);
-    text_bold(8,22,metro_on?"PLAY":"STOP",metro_focus==0?FOCUS:INK);
-    buf[0]=0; number(buf,metro_bpm);
-    text_bold(68,22,buf,metro_focus==1?FOCUS:INK);
-    text(108,24,"BPM",MUTED);
-    text_bold(8,46,"VOL",metro_focus==2?FOCUS:INK);
-    buf[0]=0; number(buf,metro_vol);
-    text_bold(52,46,buf,metro_focus==2?FOCUS:INK);
-    text_bold(106,46,"WOOD",metro_focus==3?FOCUS:INK);
-    text(8,66,"BEAT 1 2 3 4",INK);
-    text(108,66,"PARA:EXIT",MUTED);
-    return;
-}
+    if(view==METRO){metro_render();return;}
     if(view==CHAIN){
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
          * screen, a PARA stop before block 1; an error shows in a strip at the bottom */
@@ -1421,7 +1406,7 @@ static void foot_back(void)
 {
     switch(view){
     case SETTINGS:settings_up();break;
-    case METRO:view=SETTINGS;break;
+    case METRO:if(!metro_cancel())view=SETTINGS;break;
     case SETTINGS_VALUE:case SETTINGS_CONFIRM:view=SETTINGS;settings_confirm=0;factory_stage=0;break;
     case PRESETS:view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;break;
     case VALUE:case TYPE_CATEGORY:view=PARAMETERS;break;
@@ -1577,7 +1562,7 @@ static void settings_press(void)
 {
     if(view==SETTINGS){
         unsigned entry=settings_entry();
-        if(entry==SE_METRO){view=METRO;return;}
+        if(entry==SE_METRO){metro_open();view=METRO;return;}
         if(entry>=SE_AUDIO)settings_select(settings_submenu(entry),0);
         else if(settings_row==SET_BACK)settings_up();
         else if(settings_row==SET_VERSION || settings_row==SET_FIRMWARE){}
@@ -1628,6 +1613,7 @@ static void settings_turn(int d)
 }
 void fw_para_release(void)
 {
+    if(view==METRO){metro_release(gp5_ms());++generation;return;}
     if(!para_down)return;
     para_down=0;
     if(para_long || !is_home_view(view)){para_long=0;return;}
@@ -1656,7 +1642,7 @@ void fw_para_push(void)
 #endif
     uint32_t now=gp5_ms();if(now-last_para<35u)return;last_para=now;last_input_ms=now;
     if(popup_kind){popup_kind=0;++generation;return;}   /* a press closes CHAIN TOO BIG / DSP LIMIT too */
-    if(view==METRO){if(metro_focus==0)metro_on=!metro_on;else if(metro_focus==1)metro_bpm=metro_bpm>=240?60:metro_bpm+5;else if(metro_focus==2)metro_vol=metro_vol>=100?0:metro_vol+10;++generation;return;}
+    if(view==METRO){metro_push(now);++generation;return;}
     if(ir_file_client.state || preset_client.state || capture_client.state)return;
     if(view==TUNER){tuner_ref_unlocked=!tuner_ref_unlocked;++generation;return;}
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
@@ -1751,7 +1737,7 @@ void fw_para_turn(int detents)
     /* 2026-12-08: a turn closes the CHAIN TOO BIG / DSP LIMIT screen and does nothing else (it used to
      * reach the value under it, which the DSP refused again, so the screen kept coming back). */
     if(popup_kind){popup_kind=0;++generation;return;}
-    if(view==METRO){metro_focus=(metro_focus+4u+(unsigned)(detents%4))%4u;++generation;return;}
+    if(view==METRO){metro_turn(detents,gp5_ms());++generation;return;}
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
     if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){
@@ -1832,6 +1818,7 @@ int fw_draw(unsigned knob,int force)
         if(tap_mode && (int32_t)(now-tap_until)>=0){tap_mode=0;++generation;}
         if(para_down && !para_long && is_home_view(view) && (uint32_t)(now-para_down_ms)>=FROST_LONG_PRESS_MS){para_long=1;settings_open();++generation;}
         foot_hold_tick(now);
+        if(view==METRO && metro_tick(now))++generation;
         if(view==CHAIN && globals.home!=HOME_CHAIN && !para_down && !foot_down && (uint32_t)(now-last_input_ms)>=FROST_HOME_RETURN_MS && editor_editable(&editor)){view=home_view();++generation;}
         /* The boot preset is written by last_preset_service once playing pauses. */
         {uint32_t old_crc=set_crc,old_addr=set_addr,old_epoch=set_epoch;unsigned old_count=set_count;setlist_refresh();
