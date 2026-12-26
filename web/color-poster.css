@@ -108,7 +108,8 @@ html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
   & > .model-tabs #models-tab-amps { grid-column: 1; }
   & > .model-tabs #models-tab-cabs { grid-column: 2; }
   & > .model-pane, & > .model-pane[hidden] { display: block !important; grid-row: 4; min-width: 0; }
-  & > #models-amps { grid-column: 1; }
+  & > #models-amps, & > #models-native { grid-column: 1; }
+  &:not(.native) > #models-native, &.native > #models-amps { display: none !important; }
   & > #models-cabs { grid-column: 2; }
   /* search and add, then the list under a thin rule */
   & .library-toolbar { display: flex; gap: 10px; margin: 0 0 18px; }
@@ -338,6 +339,9 @@ html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidd
 html[data-palette="poster"] .skinpick option, html[data-palette="poster"] .lang option { color: #0E0E0E; background: #fff; }
 /* the board's own line in its top left corner stays clear of them */
 html[data-palette="poster"] .rig .rigbar { padding-right: 520px; }
+/* the level meters (level_meter.js) clear the GP-5 logo, fixed in the same corner */
+html[data-palette="poster"] .rig .rigbar .levels { margin-left: 72px; }
+html[data-palette="poster"] .rig .lvlmeter { color: #ffffffb3; }
 
 
 /* ---- Editor, top of the board: the GP-5 logo in the left corner and the pills in the right one, all 32px tall ---- */
@@ -528,6 +532,9 @@ html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidd
 
 /* everything in capitals (the print on the pedals themselves stays as it is drawn) */
 html[data-palette="poster"] body :not(.gear-art, .gear-art *, .pedalkit, .pedalkit *) { text-transform: uppercase !important; }
+/* except the running text of an effect's info panel, which reads in ordinary case (its labels and names stay in capitals) */
+html[data-palette="poster"] body dialog.fx-about :is(.fx-about-text, .fx-about-tip > span:not(.fx-about-likelabel), .fx-about-knob dd, .fx-about-note) { text-transform: none !important; }
+html[data-palette="poster"] dialog.fx-about { font-family: var(--pp-head); }
 html[data-palette="poster"] :is(input, textarea)::placeholder { text-transform: uppercase; }
 html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { text-transform: none; }
 

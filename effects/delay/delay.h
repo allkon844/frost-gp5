@@ -2,17 +2,17 @@
 #define FROST_DELAY_H
 #include <stdint.h>
 #include <string.h>
-/* One caller-owned mono ring, fixed 44.1 kHz. No bulk clear in reset.
+/* One caller-owned mono ring, fixed 48 kHz. No bulk clear in reset.
  * Valid samples are tracked so stale/uninitialized storage is never read. */
 #define FROST_DELAY_SAMPLES 22052u
 /* 31b: the ring holds 16-bit words. The generic delay and DM-2 store IEEE
  * binary16 (full rate, 11-bit significand, relative error <= 2^-12, about
  * -72 dB, wet path only); DD-3, TAPE and PING store fixed-point int16.
- * Nine slots (2026-12-01): DD-3, TAPE and PING run their echo path at 22,050 Hz
+ * Nine slots (2026-12-01): DD-3, TAPE and PING run their echo path at 24,000 Hz
  * (frost_dr_*), so 800 ms is 17,640 samples (plus the interpolation neighbour and
  * one spare). 88,220 -> 70,812 -> 66,716 -> 44,188 B.
  * One delay-class instance owns the object at a time. */
-#define FROST_DELAY_PCM 17644u
+#define FROST_DELAY_PCM 19204u   /* 800 ms at 24 kHz */
 /* Storage words (>= PCM and >= SAMPLES); the spare tail keeps the target's field offsets in
  * the encoding class of the original layout (boot-adjacent code size): position
  * sits at 0xAC90 = (0x2B << 10) + 0x90, like 0x11490 = (0x45 << 10) + 0x90 and 0x10490 before.
@@ -29,6 +29,32 @@ typedef struct {
     float distance;
     FrostDelayRate rate;
 } FrostDelay;
+/* 2026-12-20: tail delays (engine/metadata.h frost_ring_tail_ok). DIGI, TAPE, BBD and PING beside a ring owner run in
+ * the ring's free end: the chain's binder (frost_ring_bind, engine/chain.h) clears their ring pointer (so their
+ * resident resets never touch the owner's header) and points frost_ring_owner at the owner's FrostInstance; their
+ * kernels then work in the owner's ring words [start .. start + frost_ring_tail_len) with this view in their own slot
+ * state. start follows the owner's QUALITY every block (VERBITY2/CLEARCOAT STD leave more room); a new start, or a reset
+ * (distance 0) after an echo was recorded, starts an empty view. One 4-byte pointer: LARGE had 4 bytes left. */
+typedef struct { unsigned start,pos,valid; FrostDelayRate rate; } FrostRingView;
+extern const unsigned *frost_ring_owner;   /* the owner's FrostInstance (its type first), or 0: no tail delay */
+#define FROST_RING_OWNER_TARGET 1u         /* FrostInstance.target, in words (engine/effect.h checks) */
+#define FROST_RING_OWNER_STATE 24u         /* FrostInstance.state (the owner's ring pointer first), in words */
+/* The ring an int16 echo path works in for one block: the shared ring's start and header (one delay-class block) or
+ * the free end beside an owner (a tail delay). Copied in and out once a block. */
+typedef struct { int16_t *pcm; unsigned pos,valid,len; } FrostRingRun;
+#include "../../engine/metadata.h"
+typedef char FrostRingWords[(FROST_RING_WORDS==FROST_DELAY_WORDS)?1:-1];
+/* 2026-12-24 (option A): PITCHDLY and LOFI share the delay memory with no reverb-class block (engine/metadata.h
+ * frost_ring_front 4). The binder (engine/chain.h) then hands each a ring pointer with bit 0 set: its words start at the
+ * pointer (bit 0 cleared) and its FrostDelayRate sits right after its own words, because the ring header at word 22,088
+ * lies in the other one's words. Any other ring pointer is plain (the header holds the rate, as before), so a chain
+ * that plays today keeps every word where it is. */
+#define FROST_RING_RATE_AFTER 1u
+static inline __attribute__((always_inline)) FrostDelay *frost_ring_words(FrostDelay *r)
+{return (FrostDelay *)(void *)((uintptr_t)r&~(uintptr_t)FROST_RING_RATE_AFTER);}
+static inline __attribute__((always_inline)) FrostDelayRate *frost_ring_rate(FrostDelay *r,unsigned words)
+{FrostDelay *m=frost_ring_words(r);return ((uintptr_t)r&FROST_RING_RATE_AFTER)?(FrostDelayRate *)(void *)(m->line.pcm+words):&m->rate;}
+
 /* One full-rate sample in: on odd phases returns 1 with the decimated input
  * u = 0.25 x[n-2] + 0.5 x[n-1] + 0.25 x[n] (one half-rate step to run). */
 static inline __attribute__((always_inline)) unsigned frost_dr_in(FrostDelayRate *r,float x,float *u)
@@ -41,7 +67,38 @@ static inline __attribute__((always_inline)) unsigned frost_dr_in(FrostDelayRate
 static inline __attribute__((always_inline)) float frost_dr_out(float *h,float h0,unsigned odd)
 {float y;if(!odd)return h[1];y=0.0625f*(9.0f*(h[1]+h[0])-(h[2]+h0));h[2]=h[1];h[1]=h[0];h[0]=h0;return y;}
 static inline __attribute__((always_inline)) void frost_dr_reset(FrostDelayRate *r){unsigned i;r->phase=0;r->x1=r->x2=0.0f;for(i=0;i<3;++i)r->a[i]=r->b[i]=0.0f;}
-/* One-pole coefficient a at 44,100 Hz -> the same filter at 22,050 Hz (two steps). */
+/* The tail delay's words and length for this block: refreshes the view when the owner's room moved or after a reset. */
+static inline __attribute__((always_inline)) int16_t *frost_ring_view(FrostRingView *v,unsigned tail,unsigned fresh,unsigned *len)
+{
+    const unsigned *o=frost_ring_owner;const unsigned room=frost_ring_room(o[0]),k=room>>28;
+    const float q=k<7u?((const float *)(const void *)(o+FROST_RING_OWNER_TARGET))[k]:0.0f;
+    FrostDelay *ring=*(FrostDelay *const *)(const void *)(o+FROST_RING_OWNER_STATE);
+    const unsigned start=frost_ring_room_start(room,q);
+    if((fresh && v->valid) || v->start!=start){v->start=start;v->pos=v->valid=0;frost_dr_reset(&v->rate);}   /* fresh: a reset (distance 0) since the last echo was recorded */
+    *len=frost_ring_tail_len(tail,start);
+    return ring->line.pcm+start;
+}
+/* One copy per kernel module, out of line and size-optimized (it runs once a block; inlined, GCC copied its tail into
+ * every case): FROST_RING_VIEW_FN(dd3,FROST_DD3) defines frost_ring_view_dd3 in DIGI's overlay module. */
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
+#define FROST_RING_COLD __attribute__((optimize("Os","no-tree-loop-distribute-patterns")))   /* one attribute: a second undoes the first (the ring views take FROST_OVL_OS, engine/hot_code.h) */
+#else
+#define FROST_RING_COLD
+#endif
+#define FROST_RING_VIEW_FN(mod,tail) \
+    FROST_HOT FROST_NOINLINE FROST_OVL_OS(mod) static int16_t *frost_ring_view_##mod(FrostRingView *v,unsigned fresh,unsigned *len) \
+    {return frost_ring_view(v,(tail),fresh,len);}
+/* 2026-12-20 (ring parts): on the pedal BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER, REVERSE and DUCKVERB come twice. Module <mod> is main's
+ * code from before tail delays, text unchanged, so it keeps main's size with any compiler (a chain that fitted still
+ * fits); module <mod>_ring is the code that shares the ring, loaded only while a tail delay sits beside an owner
+ * (firmware/dsp/overlay_plan.h). Host builds have only the second; FROST_RING_PARTS_TEST builds the first on the host
+ * too (tests/test_ring_parts.py: the two give the same samples whenever the delay or reverb has the ring to itself). */
+#if (defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)) || defined(FROST_RING_PARTS_TEST)
+#define FROST_RING_PARTS 1   /* FROST_RING_PARTS_TEST: a host build that runs the small kernels (tests/test_ring_parts.py) */
+#else
+#define FROST_RING_PARTS 0
+#endif
+/* One-pole coefficient a at 48,000 Hz -> the same filter at 24,000 Hz (two steps). */
 #define FROST_DR_POLE(a) (1.0f-(1.0f-(a))*(1.0f-(a)))
 /* Float -> binary16, integer-only so host and pedal agree bit for bit.
  * Normal range: round to nearest even. Below 2^-14 (subnormal binary16) the

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "purpose": "Source effect inventory. Runtime type IDs and controls are defined by engine metadata; capture playback uses FCM approximations, not native NAM.",
+  "purpose": "Source effect inventory. Runtime type IDs and controls are defined by engine metadata; the NAM block plays NAM A2 Lite captures on the controller.",
   "effects": [
     {
       "id": "gain",
@@ -729,6 +729,62 @@
       "id": "formant",
       "type_id": 108,
       "folder": "effects/formant",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "antdly",
+      "type_id": 109,
+      "folder": "effects/antdly",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "steps",
+      "type_id": 110,
+      "folder": "effects/steps",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "synth",
+      "type_id": 111,
+      "folder": "effects/synth",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "whammy",
+      "type_id": 112,
+      "folder": "effects/whammy",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "grain",
+      "type_id": 113,
+      "folder": "effects/grain",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "pad",
+      "type_id": 114,
+      "folder": "effects/pad",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "harmny",
+      "type_id": 115,
+      "folder": "effects/harmny",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "basseq",
+      "type_id": 116,
+      "folder": "effects/basseq",
       "status": "implemented",
       "physical": "not qualified"
     }

@@ -1,4 +1,4 @@
-"""Offline mono PCM16/44.1 kHz chain runner. Never accesses the pedal."""
+"""Offline mono PCM16/48.0 kHz chain runner. Never accesses the pedal."""
 import argparse
 import math
 from pathlib import Path
@@ -12,7 +12,7 @@ LIBRARY_TYPES={'ts':9,'bd2':10,'klon':11,'bluesbreaker':12,'ocd':13,'ds1':14,'ra
     'dd3':17,'dm2':18,'rv6':19,'spring':20,'phase90':21,'ce2':22,'mistress':23,'m117':24,'univibe':25,
     'vb2':26,'tr2':27,'pog':28,'dynacomp':29,'compplus':30,'ge9':31,'ns2':32,
     'amp':33,  # 33: EXPERIMENTAL AMP (Frost Capture Model, converted NAM approximation)
-    'drop':34,'ns1x':35,'multiband':36,'hlpf':37,'lowpass':38,'autowah':39,'treble_boost':40,'foxx':41,'tape':42,'vintage_fuzz':43,'acoustic':44,'deluxe':45,'twin':46,'ac30':47,'jc120':48,'jcm800':49,'rectifier':50,'5150':51,'rotary':52,'ringmod':53,'crusher':54,'harmtrem':55,'muff':56,'boost':57,'swell':58,'cali_eq':59,'pingpong':60,'sl100':61,'sd1':62,'mt2':63,'hm2':64,'fz2':65,'bass':66,'wah':67,'shimmer':68,'tapesat':69,'freeze':70,'reverse':71,'lofi':72,'verbity2':73,'duckverb':74,'clearcoat':75,'clipper':76,'doubler':77,'linesel':78,'rainsel':79,'dualecho':80,'octavia':81,'slicer':82,'opto':83,'split':84,'bassamp':85,'suboct':86,'basswah':87,'timmy':88,'deess':89,'exciter':90,'stutter':91,'tapestop':92,'glitch':93,'fracture':94,'autopan':95,'pitchdly':96,'ricochet':97,'filtramp':98,'havoc':99,'bassdrv':100,'freqout':101,'point':102,'gatelope':103,'powersag':104,'nasty':105,'ensemble':106,'flutter':107,'formant':108}  # 34: stage 5 drop tune
+    'drop':34,'ns1x':35,'multiband':36,'hlpf':37,'lowpass':38,'autowah':39,'treble_boost':40,'foxx':41,'tape':42,'vintage_fuzz':43,'acoustic':44,'deluxe':45,'twin':46,'ac30':47,'jc120':48,'jcm800':49,'rectifier':50,'5150':51,'rotary':52,'ringmod':53,'crusher':54,'harmtrem':55,'muff':56,'boost':57,'swell':58,'cali_eq':59,'pingpong':60,'sl100':61,'sd1':62,'mt2':63,'hm2':64,'fz2':65,'bass':66,'wah':67,'shimmer':68,'tapesat':69,'freeze':70,'reverse':71,'lofi':72,'verbity2':73,'duckverb':74,'clearcoat':75,'clipper':76,'doubler':77,'linesel':78,'rainsel':79,'dualecho':80,'octavia':81,'slicer':82,'opto':83,'split':84,'bassamp':85,'suboct':86,'basswah':87,'timmy':88,'deess':89,'exciter':90,'stutter':91,'tapestop':92,'glitch':93,'fracture':94,'autopan':95,'pitchdly':96,'ricochet':97,'filtramp':98,'havoc':99,'bassdrv':100,'freqout':101,'point':102,'gatelope':103,'powersag':104,'nasty':105,'ensemble':106,'flutter':107,'formant':108,'antdly':109,'steps':110,'synth':111,'whammy':112,'grain':113,'pad':114,'harmny':115,'basseq':116}  # 34: stage 5 drop tune
 ALL_TYPES={**EFFECT_TYPES,**LIBRARY_TYPES}
 
 def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=None,bypass_policy='keep',overdrive=(4.,.5,.5),delay=(250.,.35,.3),tail_seconds=0.,chorus=(.8,.5,.3),flanger=(.3,.5,.5),reverb=(.75,.5,.25),reverb_quality=0.):
@@ -23,11 +23,11 @@ def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=
     if bypass_policy not in ('keep','cut'):raise ValueError('unknown bypass policy')
     if not math.isfinite(tail_seconds) or not 0.<=tail_seconds<=30.:raise ValueError('tail seconds must be finite in [0,30]')
     with wave.open(str(source),'rb') as wav:
-        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,44100,'NONE'):
-            raise ValueError('requires mono uncompressed 16-bit PCM at 44100 Hz')
+        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,48000,'NONE'):
+            raise ValueError('requires mono uncompressed 16-bit PCM at 48000 Hz')
         c=Chain()
         c.configure([ALL_TYPES[name] for name in names])
-        tail=round(tail_seconds*44100)
+        tail=round(tail_seconds*48000)
         values=None
         if ir is not None:
             from convert_ir import coefficients
@@ -41,7 +41,7 @@ def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=
                 c.load_ir(values,slot);tail+=len(values)-1
             c.lib.chain_enable(slot,int(name!='ir' or values is not None))
         with wave.open(str(destination),'wb') as out:
-            out.setparams((1,2,44100,0,'NONE','not compressed'))
+            out.setparams((1,2,48000,0,'NONE','not compressed'))
             while data:=wav.readframes(64):
                 samples=struct.unpack('<'+'h'*(len(data)//2),data)
                 result=c.process([x/32768. for x in samples])

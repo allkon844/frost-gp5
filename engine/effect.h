@@ -13,7 +13,7 @@
 #include "../effects/drop_tune/drop_tune.h"
 #include "../effects/delays/delays.h"
 #include "../effects/reverbs/reverbs.h"
-#include "../effects/fcm/fcm_effect.h"
+#include "../effects/nam/nam.h"
 #include "../effects/reverb/storage.h"
 #include "../effects/ns1x/ns1x.h"
 #include "../effects/multiband/multiband.h"
@@ -69,6 +69,14 @@
 #include "../effects/ensemble/ensemble.h"
 #include "../effects/flutter/flutter.h"
 #include "../effects/formant/formant.h"
+#include "../effects/steps/steps.h"
+#include "../effects/synth/synth.h"
+#include "../effects/whammy/whammy.h"
+#include "../effects/grain/grain.h"
+#include "../effects/pad/pad.h"
+#include "../effects/harmny/harmny.h"
+#include "../effects/basseq/basseq.h"
+#include "../effects/antdly/antdly.h"
 #include "../effects/hlpf/hlpf.h"
 #include "../effects/gain/gain.h"
 #include "stereo.h"
@@ -91,6 +99,7 @@ typedef union {
     struct { FrostIR *ir; float cut[FROST_IR_CUT_STATE]; } ir_cut;
     FrostDelay *delay; /* separate caller-owned large workspace */
     FrostModulation *modulation;
+    FrostChorusState chorus;  /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
     FrostReverbWorkspace *reverb;
     /* Appended pedal-inspired models. Large histories stay in the exclusive
      * class workspaces; only filters/LFOs/envelopes live per slot. */
@@ -108,7 +117,7 @@ typedef union {
     FrostDD3 dd3;
     FrostDM2 dm2;
     FrostReverbActiveModel reverb_model;
-    FrostFcm fcm;
+    FrostNam nam;
     FrostNS1X ns1x;
     FrostMultiband multiband;
     FrostHlpf hlpf;              /* merged HPF+LPF (type 37) */
@@ -171,6 +180,14 @@ typedef union {
     FrostEnsemble ensemble;   /* effects/ensemble (buf first: the modulation ring) */
     FrostFlutter flutter;    /* effects/flutter (buf first: the modulation ring) */
     FrostFormant formant;     /* effects/formant */
+    FrostAntDelay antdly;     /* effects/antdly (ring first: the delay ring, its tail only) */
+    FrostSteps steps;         /* effects/steps */
+    FrostSynth synth;         /* effects/synth */
+    FrostWhammy whammy;       /* effects/whammy (ring first: the modulation ring) */
+    FrostGrain grain;         /* effects/grain (ring first: the delay ring, as TAPE) */
+    FrostPad pad;             /* effects/pad (ring first: the delay ring, as TAPE) */
+    FrostHarmny harmny;       /* effects/harmny (ring first: the modulation ring) */
+    FrostBassEq basseq;       /* effects/basseq */
 
 } FrostEffectState;
 #if defined(__arm__)
@@ -201,6 +218,10 @@ typedef struct {
     FrostEffectState state;
     unsigned bypass_policy, suspended;
 } FrostInstance;
+#include <stddef.h>
+/* 2026-12-20: tail delays read their owner's type, QUALITY and ring through this layout (effects/delay/delay.h). */
+typedef char FrostRingOwnerLayout[(offsetof(FrostInstance,target)==4u*FROST_RING_OWNER_TARGET &&
+                                   offsetof(FrostInstance,state)==4u*FROST_RING_OWNER_STATE && FROST_PARAMETERS==10u)?1:-1];
 extern FrostSplit frost_split;
 extern const FrostEffect frost_effects[FROST_EFFECTS];
 #ifdef FROST_OVERLAYS

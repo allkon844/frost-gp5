@@ -88,13 +88,13 @@ API int lib_block_matches(unsigned type,unsigned total,unsigned seed)
         for(k=0;k<n;++k)in[k]=(i+k)%4000u<3?0.9f:0.3f*(float)((int)((i+k)*7919u%2001u)-1000)/1000.0f;
         if(type==FROST_TS){for(k=0;k<n;++k)ya[k]=frost_ts_sample(&a.drive,in[k],p);frost_ts_block(&b,in,yb,n,p,0);}
         else if(type==FROST_DD3){for(k=0;k<n;++k)ya[k]=frost_dd3_sample(&a.dd3,in[k],p);frost_dd3_block(&b,in,yb,n,p,0);}
-        else{for(k=0;k<n;++k)ya[k]=frost_chorus_sample(a.modulation,in[k],p);frost_chorus_block(&b,in,yb,n,p,0);}
+        else{for(k=0;k<n;++k)ya[k]=frost_chorus_slot_sample(&a,in[k],p);frost_chorus_block(&b,in,yb,n,p,0);}   /* p[3] toggles INSTR */
         for(k=0;k<n;++k)if(memcmp(&ya[k],&yb[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }
     if(type==FROST_TS && memcmp(&a.drive,&b.drive,sizeof a.drive))return 2000000000;
     if(type==FROST_DD3 && (memcmp(&blk_da,&blk_db,sizeof blk_da) || memcmp(&a.dd3.distance,&b.dd3.distance,sizeof a.dd3-sizeof a.dd3.ring)))return 2000000001;
-    if(type==FROST_CHORUS && memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
+    if(type==FROST_CHORUS && (memcmp(&blk_ma,&blk_mb,sizeof blk_ma) || memcmp(&a.chorus.blp,&b.chorus.blp,sizeof a.chorus.blp)))return 2000000002;
     return -1;
 }
 /* 9-slot round 2: the block entries of overlay types against the type's per-sample
@@ -107,7 +107,7 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_BD2:return frost_bd2_block;case FROST_KLON:return frost_klon_block;
     case FROST_BLUESBREAKER:return frost_bluesbreaker_block;case FROST_RAT:return frost_rat_block;
     case FROST_DISTPLUS:return frost_distplus_block;
-    case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE9:return frost_ge9_block;
+    case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE9:return frost_ge9_block;case FROST_BASSEQ:return frost_basseq_block;
     case FROST_OCD:return frost_ocd_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_TAPE:return frost_tape_block;case FROST_DM2:return frost_dm2_block;
     case FROST_ACOUSTIC:return frost_acoustic_block;case FROST_VINTAGE_FUZZ:return frost_vintage_fuzz_block;
@@ -118,6 +118,10 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_AUTOWAH:return frost_autowah_block;case FROST_FOXX:return frost_foxx_block;
     case FROST_ROTARY:return frost_rotary_block;case FROST_RINGMOD:return frost_ringmod_block;
     case FROST_HARMTREM:return frost_harmtrem_block;case FROST_SWELL:return frost_swell_block;
+    case FROST_SD1:return frost_sd1_block;case FROST_CALI_EQ:return frost_cali_eq_block;
+    case FROST_DYNACOMP:return frost_dynacomp_block;case FROST_COMPPLUS:return frost_compplus_block;case FROST_NS2:return frost_ns2_block;
+    case FROST_TREBLE_BOOST:return frost_treble_boost_block;case FROST_CRUSHER:return frost_crusher_block;case FROST_BASS:return frost_bass_block;
+    case FROST_PINGPONG:return frost_pingpong_block;
     default:return 0;
     }
 }
@@ -159,7 +163,8 @@ static int blk_has_ref(unsigned type)
 {
     switch(type){
     case FROST_PHASE90:case FROST_TR2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_NS1X:case FROST_MULTIBAND:
-    case FROST_AUTOWAH:case FROST_FOXX:case FROST_ROTARY:case FROST_RINGMOD:case FROST_HARMTREM:case FROST_SWELL:return 1;
+    case FROST_AUTOWAH:case FROST_FOXX:case FROST_ROTARY:case FROST_RINGMOD:case FROST_HARMTREM:case FROST_SWELL:case FROST_SD1:case FROST_CALI_EQ:return 1;
+    case FROST_DYNACOMP:case FROST_COMPPLUS:case FROST_NS2:case FROST_TREBLE_BOOST:case FROST_CRUSHER:case FROST_BASS:return 1;   /* 2026-12-24 */
     default:return 0;
     }
 }
@@ -172,7 +177,12 @@ static float blk_ref(unsigned type,FrostEffectState *s,float x,const float *p)
     case FROST_NS1X:return ref_ns1x_sample((FrostNS1X *)s,x,p);case FROST_MULTIBAND:return ref_multiband_sample((FrostMultiband *)s,x,p);
     case FROST_AUTOWAH:return ref_autowah_sample((FrostAutowah *)s,x,p);case FROST_FOXX:return ref_foxx_sample((FrostFoxx *)s,x,p);
     case FROST_ROTARY:return ref_rotary_sample((FrostRotary *)s,x,p);case FROST_RINGMOD:return ref_ringmod_sample((FrostRingMod *)s,x,p);
-    case FROST_HARMTREM:return ref_harmtrem_sample((FrostHarmTrem *)s,x,p);default:return ref_swell_sample((FrostSwell *)s,x,p);
+    case FROST_HARMTREM:return ref_harmtrem_sample((FrostHarmTrem *)s,x,p);
+    case FROST_SD1:return ref_sd1_sample((FrostDrive2 *)s,x,p);case FROST_CALI_EQ:return ref_cali_eq_sample((FrostCaliEq *)s,x,p);
+    case FROST_DYNACOMP:return ref_dynacomp_sample((FrostDynaComp *)s,x,p);case FROST_COMPPLUS:return ref_compplus_sample((FrostCompPlus *)s,x,p);
+    case FROST_NS2:return ref_ns2_sample((FrostNS2 *)s,x,p);case FROST_TREBLE_BOOST:return ref_treble_boost_sample((FrostTrebleBoost *)s,x,p);
+    case FROST_CRUSHER:return ref_crusher_sample((FrostCrusher *)s,x,p);case FROST_BASS:return ref_bass_sample((FrostBass *)s,x,p);
+    default:return ref_swell_sample((FrostSwell *)s,x,p);
     }
 }
 API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
@@ -192,7 +202,7 @@ API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
             p[j]=q->minimum+(q->maximum-q->minimum)*(float)(r>>8)*(1.0f/16777216.0f);
             if(q->flags&FROST_PARAM_STEPPED)p[j]=(float)(int)(p[j]+0.5f);
             if(p[j]>q->maximum)p[j]=q->maximum;
-            if(!strcmp(q->name,"INSTR"))p[j]=0.0f;   /* the references are the GTR kernels from before INSTR */
+            if(!strcmp(q->name,"INSTR") && type!=FROST_SD1 && type!=FROST_CALI_EQ && type!=FROST_DYNACOMP)p[j]=0.0f;   /* the older references are the GTR kernels from before INSTR (SD1's and CALI EQ's have it) */
         }
         if(((r>>11)&15u)==0)p[FROST_PARAMETERS]=p[FROST_PARAMETERS]>0.5f?0.0f:1.0f;
         for(k=0;k<n;++k)in[k]=(i+k)%4000u<3?0.9f:0.3f*(float)((int)((i+k)*7919u%2001u)-1000)/1000.0f;
@@ -225,6 +235,7 @@ API int lib_drive_reset_reuse(unsigned from,unsigned to)
 API unsigned lib_spring_samples(void){return frost_spring_samples();}
 API unsigned lib_reverb_capacity(void){return FROST_REVERB_SAMPLES;}
 API float lib_ge9_centre(unsigned i){return i<FROST_GE9_BANDS?frost_ge9_centres[i]:0.0f;}
+API float lib_basseq_centre(unsigned i){return i<FROST_BASSEQ_BANDS?frost_basseq_centres[i]:0.0f;}
 API void lib_init(unsigned c)
 {
     Fixture *f=&fx[c];memset(f,0,sizeof(*f));frost_chain_init(&f->chain);

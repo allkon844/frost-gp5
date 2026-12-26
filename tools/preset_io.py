@@ -34,6 +34,10 @@ def check_capacity(type_ids):
         if w:counts[w]=counts.get(w,0)+1
     if any(n>lib.chain_workspace_capacity(WORKSPACE_CAPACITY_GROUP[w]) for w,n in counts.items()):
         raise ValueError('preset exceeds static workspace capacity')
+    # 2026-12-20: two delay-class blocks share the ring only as a tail delay beside an owner (engine/metadata.h frost_ring_step)
+    ids=[t for t in type_ids if t!=255]
+    if not lib.chain_ring_admits((ct.c_uint*max(1,len(ids)))(*ids),len(ids)):
+        raise ValueError('preset blocks cannot share the delay memory')
 
 def catalog():
     c=Chain.library();c.chain_parameter_name.restype=ct.c_char_p;c.chain_parameter_bound.restype=ct.c_float
@@ -150,11 +154,11 @@ def render(preset_path,source,destination,ceiling_dbfs=None):
     if destination.resolve() in protected:raise ValueError('render must not overwrite input/preset/assets')
     temporary=None;frames=clips=0;peak=0.;source_frames=0
     with wave.open(str(source),'rb') as wav:
-        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,44100,'NONE'):raise ValueError('input requires mono PCM16/44100 Hz')
+        if (wav.getnchannels(),wav.getsampwidth(),wav.getframerate(),wav.getcomptype())!=(1,2,48000,'NONE'):raise ValueError('input requires mono PCM16/48000 Hz')
         c=Chain();ordered=[p.data['slots'][i] for i in p.data['order']]
         # No amp backend: flatten stable slot order for this cold offline route.
         # Preserve pre_count in the file; no device/live/persistence claim.
-        c.configure([TYPES[s['type']] for s in ordered]);tail=round(p.data['tail_seconds']*44100)
+        c.configure([TYPES[s['type']] for s in ordered]);tail=round(p.data['tail_seconds']*48000)
         for position,s in enumerate(ordered):
             c.bypass_policy(position,int(s['bypass']=='cut'))
             if s['type']=='empty':continue
@@ -167,7 +171,7 @@ def render(preset_path,source,destination,ceiling_dbfs=None):
         try:
             with tempfile.NamedTemporaryFile(dir=destination.parent,delete=False) as f:temporary=Path(f.name)
             with wave.open(str(temporary),'wb') as out:
-                out.setparams((1,2,44100,0,'NONE','not compressed'))
+                out.setparams((1,2,48000,0,'NONE','not compressed'))
                 def emit(x):
                     nonlocal frames,clips,peak
                     result=c.process(x)

@@ -1,7 +1,7 @@
 /* ARM Cortex-M4 bench of ACOUST, FACE, VIBE, BIG PI, BBD and SPRING against TAPE, on settled 64-sample
  * blocks (tools/block_arm_bench.py runs it in the Unicorn emulator). A tree whose kernel has only a
  * sample entry runs it through the loop of engine/effect.c ovl_settled; one with a block entry through
- * fcm_settled's. Emulator counts, NOT pedal cycles. */
+ * block_settled's. Emulator counts, NOT pedal cycles. */
 #define FROST_CONTROL_SCHEDULER 1
 #define FROST_LARGE_CODE 1
 #define FROST_OVERLAYS 1
@@ -58,6 +58,34 @@
 #include "effects/formant/formant.c"
 #define BENCH_FORMANT 1
 #endif
+#if __has_include("effects/steps/steps.c")
+#include "effects/steps/steps.c"
+#define BENCH_STEPS 1
+#endif
+#if __has_include("effects/synth/synth.c")
+#include "effects/synth/synth.c"
+#define BENCH_SYNTH 1
+#endif
+#if __has_include("effects/whammy/whammy.c")
+#include "effects/whammy/whammy.c"
+#define BENCH_WHAMMY 1
+#endif
+#if __has_include("effects/grain/grain.c")
+#include "effects/grain/grain.c"
+#define BENCH_GRAIN 1
+#endif
+#if __has_include("effects/pad/pad.c")
+#include "effects/pad/pad.c"
+#define BENCH_PAD 1
+#endif
+#if __has_include("effects/harmny/harmny.c")
+#include "effects/harmny/harmny.c"
+#define BENCH_HARMNY 1
+#endif
+#if __has_include("effects/basseq/basseq.c")
+#include "effects/basseq/basseq.c"
+#define BENCH_BASSEQ 1
+#endif
 #if __has_include("effects/flutter/flutter.c")
 #include "effects/nasty/nasty.c"
 #include "effects/ensemble/ensemble.c"
@@ -102,6 +130,27 @@ void bench_reset(unsigned k)
 #ifdef BENCH_FORMANT
     else if(k==28){FrostFormant *s=(FrostFormant *)&st;frost_formant_reset(s);s->armed=1;}
 #endif
+#ifdef BENCH_STEPS
+    else if(k==32)frost_steps_reset((FrostSteps *)&st);
+#endif
+#ifdef BENCH_SYNTH
+    else if(k==33)frost_synth_reset((FrostSynth *)&st);
+#endif
+#ifdef BENCH_WHAMMY
+    else if(k==34){FrostWhammy *s=(FrostWhammy *)&st;s->ring=&bench_mod;frost_whammy_reset(s);}
+#endif
+#ifdef BENCH_GRAIN
+    else if(k==35){FrostGrain *s=(FrostGrain *)&st;s->ring=&bench_ring;frost_grain_reset(s);}
+#endif
+#ifdef BENCH_PAD
+    else if(k==36){FrostPad *s=(FrostPad *)&st;s->ring=&bench_ring;frost_pad_reset(s);}
+#endif
+#ifdef BENCH_HARMNY
+    else if(k==37){FrostHarmny *s=(FrostHarmny *)&st;s->ring=&bench_mod;frost_harmny_reset(s);}
+#endif
+#ifdef BENCH_BASSEQ
+    else if(k==38)frost_basseq_reset((FrostBassEq *)&st);
+#endif
 #ifdef BENCH_ROUND3
     else if(k==29){FrostNasty *s=(FrostNasty *)&st;s->buf=bench_mod.line.pcm;frost_nasty_reset(s);}
     else if(k==30){FrostEnsemble *s=(FrostEnsemble *)&st;s->buf=bench_mod.line.pcm;frost_ensemble_reset(s);}
@@ -139,7 +188,7 @@ void bench_fill(unsigned kind)   /* 0: silence, 2: chord plus a pick-like burst 
     for(i=0;i<64u;++i,++bench_t){
         float v=0.0f;
         if(kind){
-            float t=(float)bench_t*(1.0f/44100.0f),a=82.41f*t,b=123.47f*t,c=164.81f*t;
+            float t=(float)bench_t*(1.0f/48000.0f),a=82.41f*t,b=123.47f*t,c=164.81f*t;
             v=0.12f*(frost_sin01(a-(float)(int)a)+0.8f*frost_sin01(b-(float)(int)b)+0.6f*frost_sin01(c-(float)(int)c));
             if(bench_t%17640u<200u){bench_rng=bench_rng*1664525u+1013904223u;v+=0.2f*((float)(int32_t)bench_rng*(1.0f/2147483648.0f));}
         }
@@ -195,6 +244,34 @@ void bench_block(unsigned k)
     }else if(k>=29 && k<=31){
 #ifdef BENCH_ROUND3
         by_block(k==29?frost_nasty_block:k==30?frost_ensemble_block:frost_flutter_block,1.0f);
+#endif
+    }else if(k==37){
+#ifdef BENCH_HARMNY
+        by_block(frost_harmny_block,1.0f);
+#endif
+    }else if(k==38){
+#ifdef BENCH_BASSEQ
+        by_block(frost_basseq_block,1.0f);
+#endif
+    }else if(k==36){
+#ifdef BENCH_PAD
+        by_block(frost_pad_block,1.0f);
+#endif
+    }else if(k==35){
+#ifdef BENCH_GRAIN
+        by_block(frost_grain_block,1.0f);
+#endif
+    }else if(k==34){
+#ifdef BENCH_WHAMMY
+        by_block(frost_whammy_block,1.0f);
+#endif
+    }else if(k==33){
+#ifdef BENCH_SYNTH
+        by_block(frost_synth_block,1.0f);
+#endif
+    }else if(k==32){
+#ifdef BENCH_STEPS
+        by_block(frost_steps_block,1.0f);
 #endif
     }else if(k==28){
 #ifdef BENCH_FORMANT

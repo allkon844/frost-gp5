@@ -18,7 +18,7 @@ class PresetTests(unittest.TestCase):
         self.write_wav(self.source,[0]*6000+[10000,-10000]*1500)
         self.write_wav(self.folder/'ir.wav',[20000,1000,-200])
     def tearDown(self):self.temp.cleanup()
-    def write_wav(self,path,values,rate=44100):
+    def write_wav(self,path,values,rate=48000):
         with wave.open(str(path),'wb') as w:w.setparams((1,2,rate,0,'NONE',''));w.writeframes(struct.pack('<'+'h'*len(values),*values))
     def data(self):
         types=['gain','gain','eq','ir','delay','empty']
@@ -35,7 +35,7 @@ class PresetTests(unittest.TestCase):
         self.assertAlmostEqual(q.data['slots'][0]['parameters']['GAIN'],4.863,places=2)   # legacy MULTIPLIER 1.75x -> +4.86 dB
         self.assertAlmostEqual(q.data['slots'][1]['parameters']['GAIN'],-6.021,places=2)
         self.assertEqual(len(q.data['slots'][3]['asset_sha256']),64)
-        self.assertEqual(len(catalog()),110) # 109 registered effects plus empty
+        self.assertEqual(len(catalog()),118) # 117 registered effects plus empty
     def test_offline_recall_matches_existing_renderer_and_reports_levels(self):
         d=self.data();d['order']=list(range(6));d['slots'][1]['parameters']['MULTIPLIER']=1.75
         d['slots'][4]['bypass']='keep';d['slots'][4]['parameters']={'TIME':250.,'FEEDBACK':.35,'MIX':.3}
@@ -74,7 +74,7 @@ class PresetTests(unittest.TestCase):
         for asset in ('../ir.wav','C:/private/ir.wav','..\\ir.wav','missing.wav'):
             d=self.data();d['slots'][3]['asset']=asset
             with self.assertRaises(ValueError):validate(d,self.folder)
-        self.write_wav(self.folder/'ir.wav',[1000],48000)
+        self.write_wav(self.folder/'ir.wav',[1000],44100)
         with self.assertRaises(ValueError):validate(self.data(),self.folder)
     def test_atomic_save_failure_preserves_original_and_removes_temp(self):
         p=validate(self.data(),self.folder);save(self.path,p);before=self.path.read_bytes()

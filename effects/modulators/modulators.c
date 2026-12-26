@@ -109,7 +109,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(tr2) void frost_tr2_block(void *state,const f
     for(i=0;i<n;++i){
         float v=frost_clampf(frost_triangle01(phase)*steep,-1.0f,1.0f);
         float target=1.0f-depth*(0.5f-0.5f*v);
-        gain+=(target-gain)*0.032f;
+        gain+=(target-gain)*0.0294386683f;
         phase=frost_phase_advance(phase,rate);
         out[i]=x[i]*gain;
     }
@@ -148,21 +148,26 @@ FROST_LARGE_ONLY static void ring_write(FrostModState *s,float v)
 }
 static float bbd_filter(FrostModState *s,float v,float hz)
 {float a=frost_onepole(hz);return frost_lp(&s->lp[1],frost_lp(&s->lp[0],v,a),a);}
-#define MS(x) ((x)*44.1f)
+#define MS(x) ((x)*FROST_KHZ)
 #include "../../engine/overlay_far_off.h"
 /* CE-2-style BBD chorus: triangle LFO, ~5.5 ms centre swept up to +/-3.5 ms
  * by DEPTH, two-pole ~6.5 kHz BBD/reconstruction roll-off, dry/wet
- * mono sum set by MIX (50: the CE-2 mono output). */
+ * mono sum set by MIX (50: the CE-2 mono output). INSTR BASS: the chorus (dry and
+ * wet) takes the highs above a 120 Hz split and the lows are added back clean; the split
+ * state lives in fb, which this model does not otherwise use (frost_modstate_reset clears it). */
 FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_ce2_sample(FrostModState *s,float x,const float *p)
 {
-    float wet=bbd_filter(s,ring_read(s,MS(5.5f+3.5f*p[1]*0.01f*frost_triangle01(s->phase))),6500.0f);
+    const unsigned bass=frost_bass_on(p[3]);
+    float wet=bbd_filter(s,ring_read(s,MS(5.5f+3.5f*p[1]*0.01f*frost_triangle01(s->phase))),6500.0f),out;
+    if(bass)x=frost_bass_split(&s->fb,x,frost_onepole(120.0f));
     /* MIX: 0 dry at unity, 100 wet only, 50 equal parts (stored presets without
      * MIX load it). Level kept along the knob: dry and delayed signal add in
      * power, not in amplitude, so equal parts are 0.73 each. Until 2026-12-11
      * they were 0.55, about 2.5 dB under the bypassed signal (user report). */
     const float m=p[2]*0.01f;
     ring_write(s,x);s->phase=frost_phase_advance(s->phase,p[0]);
-    return (1.0f-m)*(1.0f+0.92f*m)*x+m*(1.92f-0.92f*m)*wet;
+    out=(1.0f-m)*(1.0f+0.92f*m)*x+m*(1.92f-0.92f*m)*wet;
+    return bass?s->fb+out:out;
 }
 #include "../../engine/overlay_far_on.h"
 /* Block forms of ring_read, ring_write and bbd_filter (2026-12-15): the same arithmetic on a cursor kept
@@ -262,7 +267,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(void *state,const f
 {
     FrostModState *s=(FrostModState *)state;FrostModCursor c;unsigned i;
     const int engaged=p[FROST_PARAMETERS]>0.5f;
-    const float step=engaged?1.0f/(p[2]*44.1f):0.0f,amount=p[1]*0.01f,rate=p[0],a=frost_onepole(7500.0f);
+    const float step=engaged?1.0f/(p[2]*FROST_KHZ):0.0f,amount=p[1]*0.01f,rate=p[0],a=frost_onepole(7500.0f);
     const unsigned bass=frost_bass_on(p[4]);const float gx=bass?frost_onepole(150.0f):0.0f;
     float phase=s->phase,rise=s->rise,bl=s->fb;
     (void)p_start;mod_cursor_load(&c,s);
@@ -273,7 +278,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(void *state,const f
         depth=amount*rise;
         wet=mod_bbd(&c,mod_read(&c,MS(3.0f+2.5f*depth*frost_sin01_inl(phase))),a);
         if(bass){   /* lows of the fixed 3 ms tap, highs of the swept one: wet + LP(fixed - wet) */
-            const float t0=mod_tap(&c,132u),fixed=t0+0.3f*(mod_tap(&c,133u)-t0);
+            const float t0=mod_tap(&c,144u),fixed=t0+0.0f*(mod_tap(&c,145u)-t0);
             bl+=gx*((fixed-wet)-bl);wet+=bl;
         }
         mod_write(&c,x[i]);phase=frost_phase_advance(phase,rate*(0.3f+0.7f*rise));

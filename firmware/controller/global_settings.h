@@ -20,11 +20,13 @@
  * screen (globals.list_mode), a stop before block 1 in both homes. */
 enum { HOME_CHAIN, HOME_PRESET, HOME_STOMP, HOME_SETLIST, HOMES };
 enum { LIST_PRESETS, LIST_SETLIST, LISTS };
+enum { LOOP_SONG, LOOP_SETLIST, LOOPS };          /* DISPLAY -> LOOP: after a song's last part, its first part or the next song */
+enum { HOLD_TUNER, HOLD_BACK, HOLD_SONG, HOLDS };
 #define FROST_GLOBAL_GROUP_BYTES FROST_GROUP_DATA
 /* Setlists share the unused tail of glb-0. No extra storage sector. */
 static uint32_t globals_record(void)
 {uint32_t d=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);return d?d:store_group(FROST_GLB_FIRM,"glb-0",FROST_GLB_BYTES);}
-enum { FOOT_BLOCK, FOOT_CTL, FOOT_AB };   /* DISPLAY -> FOOTSWITCH: what a tap does on the CHAIN home */
+enum { FOOT_BLOCK, FOOT_CTL, FOOT_AB };   /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
 typedef struct {
     int eq_db[3];                    /* output BASS/MIDDLE/TREBLE, -12..12 dB */
     int in_gain_db;                  /* -20..+20 */
@@ -35,7 +37,8 @@ typedef struct {
     unsigned home;                   /* HOME_* */
     unsigned last_preset;            /* 0..59, 255 = none */
     unsigned tuner_ref;              /* tuner reference A4, 425..450 Hz */
-    unsigned foot_hold;              /* DISPLAY -> HOLD, a footswitch hold on any home screen: 0 tuner, 1 back (previous preset / song part) */
+    unsigned foot_hold;              /* FOOTSWITCH -> HOLD, a footswitch hold on any home screen: HOLD_TUNER, HOLD_BACK (previous preset / song part), HOLD_SONG (next song; the tuner when LIST is PRESETS) */
+    unsigned set_loop;               /* LOOP_SONG (default) or LOOP_SETLIST */
     unsigned factory_state;          /* 0 fresh, 1 initialized/skipped, 2 seeding */
     unsigned tap_note;               /* 32t: 0 quarter, 1 dotted eighth, 2 eighth */
     unsigned tempo_light;            /* 32t: 1 = footswitch LED flashes the tempo */
@@ -50,8 +53,9 @@ typedef struct {
     unsigned chain_size;             /* DISPLAY -> SIGNAL CHAIN: 0 small, 1 medium (default, the 2x3 grid), 2 large */
     unsigned list_mode;              /* DISPLAY -> LIST: LIST_PRESETS (default) or LIST_SETLIST, the screen before block 1 */
     unsigned ab_preset;              /* FOOTSWITCH = A/B: the other preset of the pair, as last written, 255 = none */
+    unsigned bass_input;             /* AUDIO -> INSTRUMENT: the INSTR a newly added effect starts with, 0 GTR (default), 1 BASS (slot_editor.h arm_new_effect) */
 } FrostGlobals;
-/* DISPLAY -> LED ON / LED OFF choices (slot_editor.h led_colour). EFFECT follows the selected effect's category colour. */
+/* FOOTSWITCH -> LED ON / LED OFF choices (slot_editor.h led_colour). EFFECT follows the selected effect's category colour. */
 enum { FROST_LED_ON_MINT, FROST_LED_ON_GREEN, FROST_LED_ON_BLUE, FROST_LED_ON_ICE, FROST_LED_ON_PURPLE, FROST_LED_ON_PINK, FROST_LED_ON_RED, FROST_LED_ON_ORANGE, FROST_LED_ON_YELLOW, FROST_LED_ON_WHITE, FROST_LED_ON_EFFECT, FROST_LED_ON_CHOICES };
 enum { FROST_LED_OFF_DIM_RED, FROST_LED_OFF_DARK, FROST_LED_OFF_DIM_BLUE, FROST_LED_OFF_DIM_WHITE, FROST_LED_OFF_DIM_EFFECT, FROST_LED_OFF_CHOICES };
 static FrostGlobals globals;
@@ -66,15 +70,16 @@ static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:
 static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (globals.usb_rec?FROST_GLOBAL_USB_DRY:0u) | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
-{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=0;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;}
+{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;}
 static int globals_valid(const FrostGlobals *g)
 {return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=2 && g->usb_rec<=1u && g->cab_override<=1 &&
-        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255);}
-/* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 | 0... | crc32 @60 */
-static void globals_load(void)
+        g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
+/* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 loop+1 @32 hold=song @33 | 0... | crc32 @60 */
+static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
+static void globals_read(void)
 {
     char name[8];uint32_t d;FrostGlobals g;
-    globals_defaults(&globals);
+    globals_defaults(&globals);globals_instrument_kept=0;
     store_group_name(name,'g','l','b',0);
     if(!(d=globals_record()))return;
     if(FROST_FILE_AT(d)[0]!=0x46 || FROST_FILE_AT(d)[1]!=0x47 || FROST_FILE_AT(d)[2]!=1u ||
@@ -83,6 +88,8 @@ static void globals_load(void)
     g.cab_override=FROST_FILE_AT(d)[7];g.brightness=FROST_FILE_AT(d)[8];g.home=FROST_FILE_AT(d)[9];g.last_preset=FROST_FILE_AT(d)[10];
     g.tuner_ref=FROST_FILE_AT(d)[11]?400u+FROST_FILE_AT(d)[11]:440u;   /* 0 (a 31v record) = 440 */
     g.foot_hold=FROST_FILE_AT(d)[12]?FROST_FILE_AT(d)[12]-1u:0u;   /* byte 12 was SETLIST HOLD: 1 TUNER, 2 PREV PART (now BACK); 0 = tuner */
+    if(FROST_FILE_AT(d)[33]==1u)g.foot_hold=HOLD_SONG;   /* its own byte: an earlier firmware reads TUNER */
+    g.set_loop=FROST_FILE_AT(d)[32]?FROST_FILE_AT(d)[32]-1u:LOOP_SONG;           /* older record = song */
     g.factory_state=FROST_FILE_AT(d)[13]<=2u?FROST_FILE_AT(d)[13]:1u;
     for(unsigned i=0;i<3u;++i)g.eq_db[i]=(int)(int8_t)FROST_FILE_AT(d)[14u+i];
     g.tap_note=FROST_FILE_AT(d)[17]?FROST_FILE_AT(d)[17]-1u:0u;       /* 32t; 0 (older record) = quarter */
@@ -98,12 +105,24 @@ static void globals_load(void)
     g.list_mode=FROST_FILE_AT(d)[27]?FROST_FILE_AT(d)[27]-1u:g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;
     g.usb_rec=FROST_FILE_AT(d)[28]?FROST_FILE_AT(d)[28]-1u:0u;                    /* older record = stereo */
     g.ab_preset=FROST_FILE_AT(d)[30]?FROST_FILE_AT(d)[30]-1u:255u;                /* older record = none yet */
+    g.bass_input=FROST_FILE_AT(d)[31]?FROST_FILE_AT(d)[31]-1u:0u;                 /* older record = GTR */
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
-    if(globals_valid(&g))globals=g;
+    if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
+}
+static unsigned globals_kept_rec;
+static unsigned globals_due;static uint32_t globals_next;     /* a save waits for the background writer, not before globals_next */
+static void globals_load(void)
+{   /* recording is mono here: the choice stays in the record as it was */
+    globals_read();globals_kept_rec=globals.usb_rec;globals.usb_rec=0;globals_due=0;
 }
 /* 1 = written (or nothing to do). */
 static int globals_save(uint32_t now)
 {
+    (void)now;globals_due=1;return 1;       /* written by globals_service */
+}
+static int globals_write(uint32_t now)
+{
+    if(store_job.step)return 0;
     char name[8];unsigned i,bytes=FROST_GLB_BYTES;uint32_t old;
     if(files_host_written && (uint32_t)(now-files_host_write_ms)<FROST_STORE_GUARD_MS)return 0;
     old=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);
@@ -113,7 +132,7 @@ static int globals_save(uint32_t now)
     store_buf[4]=(uint8_t)(int8_t)globals.in_gain_db;store_buf[5]=(uint8_t)globals.out_level;store_buf[6]=(uint8_t)globals.out_mode;
     store_buf[7]=(uint8_t)globals.cab_override;store_buf[8]=(uint8_t)globals.brightness;store_buf[9]=(uint8_t)globals.home;
     store_buf[10]=(uint8_t)globals.last_preset;store_buf[11]=(uint8_t)(globals.tuner_ref-400u);
-    store_buf[12]=(uint8_t)(globals.foot_hold+1u);
+    store_buf[12]=globals.foot_hold==HOLD_BACK?2u:1u;store_buf[33]=globals.foot_hold==HOLD_SONG;store_buf[32]=(uint8_t)(globals.set_loop+1u);
     store_buf[13]=(uint8_t)globals.factory_state;
     for(i=0;i<3u;++i)store_buf[14u+i]=(uint8_t)(int8_t)globals.eq_db[i];
     store_buf[17]=(uint8_t)(globals.tap_note+1u);store_buf[18]=(uint8_t)(globals.tempo_light+1u);store_buf[19]=(uint8_t)(globals.tap_tempo+1u);store_buf[20]=(uint8_t)(globals.tap_target+1u);
@@ -122,9 +141,13 @@ static int globals_save(uint32_t now)
     store_buf[23]=(uint8_t)(globals.bluetooth+1u);
     store_buf[24]=(uint8_t)(globals.led_on+1u);store_buf[25]=(uint8_t)(globals.led_off+1u);store_buf[26]=(uint8_t)(globals.chain_size+1u);store_buf[27]=(uint8_t)(globals.list_mode+1u);store_buf[28]=(uint8_t)(globals.usb_rec+1u);
     store_buf[30]=globals.ab_preset<FROST_PRESETS?(uint8_t)(globals.ab_preset+1u):0u;
+    store_buf[31]=(uint8_t)(globals.bass_input+1u);
+    store_buf[28]=(uint8_t)(globals_kept_rec+1u);
     frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
+    {uint32_t d=globals_record();for(i=0;d && i<FROST_GLB_BYTES && FROST_FILE_AT(d)[i]==store_buf[i];++i){}if(d && i==FROST_GLB_BYTES)return 1;}   /* nothing new */
     store_group_name(name,'g','l','b',0);
-    return store_write_group(FROST_GLB_FIRM,name,bytes);
+    if(!store_write_group(FROST_GLB_FIRM,name,bytes))return 0;
+    globals_instrument_kept=1;return 1;
 }
 /* 0 % keeps a faint backlight (1 %) so the screen can still be read in the dark. */
 static void globals_apply_backlight(void){gp5_backlight_duty(globals.brightness?globals.brightness:1u);}
@@ -150,16 +173,27 @@ static void globals_apply_bluetooth(void)
 #endif
 }
 static inline unsigned globals_level(unsigned knob_level){return knob_level*globals.out_level/100u;}
+#define FROST_GLOBALS_RETRY_MS 5000u
+static void globals_service(uint32_t now)
+{
+    if(store_job_failed==FROST_GLB_FIRM){store_job_failed=0;globals_due=1;globals_next=now+FROST_GLOBALS_RETRY_MS;}
+    if(!globals_due || store_job.step || (int32_t)(now-globals_next)<0)return;
+    globals_due=0;
+    if(!globals_write(now)){globals_due=1;globals_next=now+FROST_GLOBALS_RETRY_MS;}
+}
 /* Factory reset: erase the whole storage area (presets, AMP models, IRs, settings). */
 static void globals_factory_erase(void)
 {
     unsigned s;
+    while(store_job.step)store_job_tick();
+    store_job_failed=0;
     for(s=0;s<FROST_FILES_SECTORS;++s)if(!store_sector_blank(s))(void)frost_flash_erase(FROST_FILES_BASE+s*FROST_FILES_SECTOR);
     gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;
-    globals_defaults(&globals);
+    globals_defaults(&globals);globals_instrument_kept=0;
+    globals_kept_rec=0;   /* and the factory presets come again (factory_store.h) */
 }
 
-/* ---- DSP sync (reconcile, like fcm_client.h) ---- */
+/* ---- DSP sync (reconcile) ---- */
 enum { GLB_IDLE, GLB_SENT };
 typedef struct {
     unsigned state,awaiting,known,retries;

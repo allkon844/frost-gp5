@@ -69,6 +69,26 @@ class SlotEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_actual_revision(),1);self.assertEqual(c.ge_mutations(),0)
         self.assertEqual(c.ge_selected(),1);self.assertEqual(c.ge_view(),0)
         self.assertEqual(c.ge_paint(),0)
+    def test_a_value_edit_sends_only_the_bands_that_changed(self):
+        """Round 4 (partial redraw): after a render only the 8-row bands whose pixels changed go to the panel; a new
+        page sends all ten. The panel always ends up showing the whole render."""
+        c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_paint();c.ge_blits()   # a parameter's edit page
+        c.ge_turn(1);self.assertEqual(c.ge_paint(),0);n=c.ge_blits()
+        self.assertTrue(c.ge_screen_is_frame());self.assertLess(n,10);self.assertGreater(n,0)
+        c.ge_paint();self.assertEqual(c.ge_blits(),0)                                  # nothing new: nothing sent
+        c.ge_foot();self.settle();c.ge_paint();self.assertTrue(c.ge_screen_is_frame())
+    def test_the_panel_shows_the_render_after_every_switch_and_move(self):
+        """A block that dims changes the same way on several rows: the changed-band check must still see it."""
+        c=self.lib;self.settle();c.ge_paint();stale=[]
+        def look(what):
+            self.settle();c.ge_paint()
+            if not c.ge_screen_is_frame():stale.append(what)
+        self.assertEqual(c.ge_view(),0)
+        for slot in range(6):
+            c.ge_select(slot);look(('select',slot))
+            for tap in range(4):c.ge_foot();look(('tap',slot,tap))
+        for n in (1,1,1,-1,-1,2,-2):c.ge_turn(n);look(('turn',n))
+        self.assertEqual(stale,[])
     def test_para_parameter_edit_and_foot_only_selected_slot(self):
         c=self.lib;self.settle();c.ge_press();c.ge_press();c.ge_turn(3)
         self.settle();self.assertAlmostEqual(c.ge_actual_value(1,0),10**(-5+4*.53),places=9)
@@ -111,8 +131,8 @@ class SlotEditorTests(unittest.TestCase):
         self.pick(6,0) # EMPTY -> UTILITY / CAB: GAIN
         self.assertEqual(c.ge_type(4),255) # no optimistic replacement before confirmation
         self.settle();self.assertEqual((c.ge_type(4),c.ge_actual_type(4)),(0,0))
-        self.assertEqual(c.ge_actual_enabled(4),0)
-        self.home_bypass();self.assertEqual(c.ge_actual_enabled(4),1)
+        self.assertEqual(c.ge_actual_enabled(4),1)   # a new effect starts on
+        self.home_bypass();self.assertEqual(c.ge_actual_enabled(4),0)
         self.assertEqual(c.ge_value_raw(4,0),0)   # new GAIN defaults to 0 dB
         self.assertEqual(c.ge_paint(),0)
     def test_rainsel_picked_after_a_split_joins_the_paths_at_unity(self):
@@ -129,6 +149,20 @@ class SlotEditorTests(unittest.TestCase):
             want=100. if join else 50.
             self.assertEqual((c.ge_actual_value(4,0),c.ge_actual_value(4,1)),(want,want),types)
             self.assertEqual((c.ge_value(4,0),c.ge_value(4,1)),(int(want),int(want)),types)
+    def test_instrument_bass_starts_a_picked_guitar_model_on_bass(self):
+        """GLOBAL SETTINGS > AUDIO > INSTRUMENT BASS: a guitar model picked for a block on the pedal starts with its INSTR
+        (the last control) at BASS; with GTR (the default) it starts at GTR. The blocks already in the chain keep theirs."""
+        c=self.lib;c.ge_human_name.restype=ct.c_char_p
+        try:
+            for bass in (0,1):
+                c.ge_init();self.settle();c.ge_set_bass_input(bass)
+                self.select(4);self.pick(0,0);self.settle()          # OVERDRIVE: its first model
+                for _ in range(4):c.ge_pump(10);self.settle()
+                t=c.ge_type(4);n=c.ge_human_count(t)
+                self.assertEqual(c.ge_actual_type(4),t);self.assertEqual(c.ge_human_name(t,n-1),b'INSTR',t)
+                self.assertEqual(c.ge_value(4,n-1),bass,t);self.assertEqual(c.ge_actual_value(4,n-1),float(bass),t)
+                for s in range(4):self.assertEqual(c.ge_actual_type(s),c.ge_type(s))
+        finally:c.ge_set_bass_input(0)
     def test_the_chain_shows_a_join_of_split_paths_as_a_plus_b(self):
         """A RAINSEL that joins a SPLIT's paths reads A+B on the chain; before a SPLIT, or a second RAINSEL after the
         join, it keeps its utility tag."""
@@ -243,7 +277,7 @@ class SlotEditorTests(unittest.TestCase):
         c.ge_turn(-3);c.ge_turn(-1)                      # opens on 03; back to 00 and one more wraps to BACK (the last row)
         c.ge_press();self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_ir_cab(3),3)   # BACK: no change
     def test_nam_model_list_sets_parameter_zero(self):
-        c=self.lib;self.settle();c.ge_plant_amp(5,b'jcm800');c.ge_plant_amp(6,b'Fender')
+        c=self.lib;self.settle();c.ge_plant_native(0,5,b'jcm800');c.ge_plant_native(0,6,b'Fender')
         self.assertEqual(c.ge_type_change(3,33),1);self.settle();self.select(3);c.ge_press();self.assertEqual(c.ge_row_kind(0),self.ROW_PARAM)
         self.assertEqual(c.ge_parameter(),0);c.ge_press();self.assertEqual(c.ge_view(),self.NAM_LIST);self.assertEqual(c.ge_paint(),0)
         c.ge_turn(5);c.ge_press();self.assertEqual(c.ge_view(),1);self.settle();self.assertEqual(c.ge_value(3,0),5)
@@ -302,10 +336,10 @@ class SlotEditorTests(unittest.TestCase):
         self.remote_route(pre=0);c.ge_deliver();c.ge_pump(50);self.settle()
         self.assertEqual(c.ge_type(4),255);self.assertEqual(c.ge_route_state(),0)
         self.assertEqual(c.ge_error(),2)
-        c.ge_init();self.settle();self.assertEqual(c.ge_type_change(4,3),1);self.settle()
-        mutations=c.ge_mutations();self.assertEqual(c.ge_type_change(5,3),0)
-        c.ge_pump(10);self.assertEqual(c.ge_mutations(),mutations)
-        self.assertEqual(c.ge_error(),3)
+        c.ge_init();self.settle();mutations=c.ge_mutations()              # slot 3 has the one cabinet a chain can have
+        q=(ct.c_uint8*4)(0x7e,0x17,4,3);o=(ct.c_uint8*100)();c.ge_host.argtypes=[ct.POINTER(ct.c_uint8),ct.c_uint,ct.POINTER(ct.c_uint8)]
+        self.assertEqual(c.ge_host(q,4,o),3);self.assertEqual(o[2],0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),mutations);self.assertEqual(c.ge_type(4),255)
     def test_noop_route_and_lost_parameter_reply_complete_once(self):
         c=self.lib;self.settle();revision=c.ge_actual_revision()
         self.assertEqual(c.ge_type_change(0,0),1);self.settle()
@@ -335,7 +369,7 @@ class SlotEditorTests(unittest.TestCase):
     def test_overdrive_picker_parameters_and_selected_bypass(self):
         c=self.lib;self.settle();self.select(4)
         self.pick(0,7);self.settle() # OVERDRIVE category: generic DRIVE after the five models, YELLOW and CLEARDRV
-        self.assertEqual(c.ge_type(4),4);self.assertEqual(c.ge_enabled(4),0)
+        self.assertEqual(c.ge_type(4),4);self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_value(4,p) for p in range(3)],[16,50,25])
         self.home_bypass(reopen=True)
         for p,value in enumerate((20,54,29)):
@@ -346,13 +380,13 @@ class SlotEditorTests(unittest.TestCase):
             self.assertAlmostEqual(c.ge_actual_value(4,p),(4.8,.54,.58)[p],places=6)
             self.assertEqual(c.ge_paint(),0)
             c.ge_turn(1)
-        self.home_bypass();self.assertEqual(c.ge_enabled(4),0)
+        self.home_bypass();self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_enabled(i) for i in range(4)],[1]*4)
         self.assertTrue(c.ge_muted())
     def test_delay_picker_parameters_retries_and_capacity(self):
         c=self.lib;self.settle();self.select(4)
         self.pick(2,2,drop=(1,1));self.settle() # DELAY category, generic DELAY last
-        self.assertEqual(c.ge_type(4),5);self.assertEqual(c.ge_enabled(4),0)
+        self.assertEqual(c.ge_type(4),5);self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_value(4,p) for p in range(3)],[250,37,30])
         self.home_bypass(reopen=True)
         for p,value in enumerate((270,41,34)):
@@ -361,15 +395,15 @@ class SlotEditorTests(unittest.TestCase):
             self.assertAlmostEqual(c.ge_actual_value(4,p),(270.,.3895,.34)[p],places=6)
             self.assertEqual(c.ge_paint(),0);c.ge_turn(1)
         before=c.ge_mutations();self.assertEqual(c.ge_type_change(5,5),0)
-        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),3)
-        self.home_bypass();self.assertEqual(c.ge_enabled(4),0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),5)   # MEMORY IN USE, DELAY holds it
+        self.home_bypass();self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_enabled(i) for i in range(4)],[1]*4);self.assertTrue(c.ge_muted())
     def test_chorus_flanger_picker_controls_and_negative_feedback_retry(self):
         c=self.lib
         for type,defaults,desired in ((6,[80,50,30],[100,54,34]),(7,[30,50,56],[50,54,-56])):
             c.ge_init();self.settle();self.select(4)
             self.pick(4,type+4,drop=(1,2));self.settle() # MODULATION: generic CHORUS/FLANGER after H-TREM, ROTARY, RING
-            self.assertEqual(c.ge_type(4),type);self.assertEqual(c.ge_enabled(4),0)
+            self.assertEqual(c.ge_type(4),type);self.assertEqual(c.ge_enabled(4),1)
             self.assertEqual([c.ge_value(4,p) for p in range(3)],defaults)
             self.home_bypass(reopen=True)
             for p,value in enumerate(desired):
@@ -379,7 +413,7 @@ class SlotEditorTests(unittest.TestCase):
                 self.assertEqual(c.ge_value(4,p),value)
                 self.assertAlmostEqual(c.ge_actual_value(4,p),((1.,.54,.34) if type==6 else (.5,.54,-.504))[p],places=6)
                 self.assertEqual(c.ge_paint(),0);c.ge_turn(1)
-            self.home_bypass();self.assertEqual(c.ge_enabled(4),0)
+            self.home_bypass();self.assertEqual(c.ge_enabled(4),1)
             self.assertEqual([c.ge_enabled(i) for i in range(4)],[1]*4);self.assertTrue(c.ge_muted())
     def test_modulation_shared_capacity_is_two_across_types(self):
         c=self.lib;self.settle()
@@ -391,7 +425,7 @@ class SlotEditorTests(unittest.TestCase):
     def test_reverb_picker_parameters_retry_and_selected_bypass(self):
         c=self.lib;self.settle();self.select(4)
         self.pick(3,2,drop=(1,1));self.settle() # REVERB category, generic REVERB last
-        self.assertEqual(c.ge_type(4),8);self.assertEqual(c.ge_enabled(4),0)
+        self.assertEqual(c.ge_type(4),8);self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_value(4,p) for p in range(3)],[79,50,25])
         self.home_bypass(reopen=True)
         for p,value in enumerate((83,54,29)):
@@ -401,13 +435,19 @@ class SlotEditorTests(unittest.TestCase):
             self.assertEqual(c.ge_value(4,p),value)
             self.assertAlmostEqual(c.ge_actual_value(4,p),(.7885,.46,.29)[p],places=6)
             self.assertEqual(c.ge_paint(),0);c.ge_turn(1)
-        self.home_bypass();self.assertEqual(c.ge_enabled(4),0)
+        self.home_bypass();self.assertEqual(c.ge_enabled(4),1)
         self.assertEqual([c.ge_enabled(i) for i in range(4)],[1]*4);self.assertTrue(c.ge_muted())
     def test_reverb_capacity_rejects_second_instance_without_wire_mutation(self):
         c=self.lib;self.settle();self.assertEqual(c.ge_type_change(4,8),1);self.settle()
         before=c.ge_mutations();self.assertEqual(c.ge_type_change(5,8),0)
-        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),3)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),8)   # MEMORY IN USE, REVERB holds it
         self.assertEqual([c.ge_type(i) for i in range(6)],[0,1,2,3,8,255])
+    def test_option_a_pair_holds_the_reverb_memory(self):
+        """2026-12-24 (option A): PITCH DELAY and LOFI side by side; a reverb then finds its memory in use by the pair."""
+        c=self.lib;self.settle();self.assertEqual(c.ge_type_change(4,96),1);self.settle()
+        self.assertEqual(c.ge_type_change(5,72),1);self.settle();self.assertEqual([c.ge_type(i) for i in (4,5)],[96,72])
+        before=c.ge_mutations();self.assertEqual(c.ge_type_change(3,8),0)
+        c.ge_pump(10);self.assertEqual(c.ge_mutations(),before);self.assertEqual(c.ge_error(),6);self.assertEqual(c.ge_clash(),96)   # MEMORY IN USE, PITCH DELAY holds it
     def test_reconnect_imports_actual_state_and_ui_bounds_are_safe(self):
         c=self.lib;self.settle();c.ge_queue_raw(0,0,1750);self.settle()
         c.ge_dsp_reset();self.settle();self.assertEqual(c.ge_value_raw(0,0),0)

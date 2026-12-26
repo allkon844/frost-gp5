@@ -41,6 +41,24 @@ class CatalogSizesTest(unittest.TestCase):
             return self.lead if kind >= self.lead and self.lead in self.modules else self.amp_heads[0]
         return kind
 
+    def test_ring_parts_have_their_sizes(self):
+        """2026-12-20: the ring parts (firmware.h FROST_OVL_RING_MODULES, effects/delay/delay.h FROST_RING_PARTS): a
+        size each in tools/overlay_bytes.json "ring", copied as ringCode, a module name in tools/prepare_gp5.py and one
+        of the types that can share the ring (a tail delay, or CLEARCOAT, VERBITY2, SHIMMER or REVERSE, the owners with two
+        parts), or DUCKVERB, which may play from the reverb workspace (option 2)."""
+        source = (ROOT / 'firmware/dsp/firmware.h').read_text(encoding='utf-8')
+        rows = re.findall(r'M\((\w+),(FROST_\w+),', re.search(r'#define FROST_OVL_RING_MODULES\(M\)[^\n]*', source).group(0))
+        ids = enum_ids()
+        ring = {ids[n] for _, n in rows}
+        self.assertEqual(ring, {ids[n] for n in ('FROST_DM2', 'FROST_TAPE', 'FROST_PINGPONG', 'FROST_CLEARCOAT', 'FROST_VERBITY2',
+                                             'FROST_DUCKVERB', 'FROST_SHIMMER', 'FROST_REVERSE')})
+        self.assertEqual(sorted(int(k) for k in self.sizes.get('ring', {})), sorted(ring))
+        prepare = (ROOT / 'tools/prepare_gp5.py').read_text(encoding='utf-8')
+        for name, kind in rows:
+            with self.subTest(module=name):
+                self.assertIn(f"'{name}'", prepare)
+                self.assertEqual(self.catalog[str(ids[kind])].get('ringCode'), [f'{ids[kind]}r', self.sizes['ring'][str(ids[kind])]])
+
     def test_every_effect_has_a_cost(self):
         missing = [v['short'] for v in self.catalog.values() if not v.get('load')]
         self.assertEqual(missing, [], 'effects without a load_budget.h cost in web/effects.json')
@@ -60,6 +78,19 @@ class CatalogSizesTest(unittest.TestCase):
                                      'run tools/export_effects.py after tools/overlay_bytes.py')
                 else:
                     self.assertNotIn('code', effect)   # resident code takes nothing of the pool
+
+
+class NativeCatalogSizesTest(CatalogSizesTest):
+    """The same for the experimental 48 kHz build: web/effects-48k.json and tools/overlay_bytes_48k.json."""
+    def setUp(self):
+        super().setUp()
+        catalog = json.loads((ROOT / 'web/effects-48k.json').read_text(encoding='utf-8'))
+        self.assertEqual(catalog['rate'], 48000)   # web/live.js tells the two catalogs apart by it
+        self.regular, self.catalog = self.catalog, catalog['effects']
+        self.sizes = json.loads((ROOT / 'tools/overlay_bytes_48k.json').read_text(encoding='utf-8'))
+
+    def test_both_builds_have_the_same_effects(self):
+        self.assertEqual(set(self.catalog), set(self.regular), 'run tools/export_effects.py')
 
 
 if __name__ == '__main__':

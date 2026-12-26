@@ -20,10 +20,10 @@ static uint32_t metro_down_ms,metro_tap_ms[5],metro_turn_ms;
 static int metro_turn_dir,metro_turn_run;
 
 #ifdef FROST_USB_AUDIO
-#define METRO_PERIOD (44100u*60u)     /* one beat: a sample adds the BPM, so the tempo never drifts */
-static int16_t metro_saturate(int32_t v){return (int16_t)(v>32767?32767:v<-32768?-32768:v);}
+#define METRO_PERIOD (48000u*60u)     /* one beat: a sample adds the BPM, so the tempo never drifts */
+static inline __attribute__((always_inline)) int16_t metro_saturate(int32_t v){return (int16_t)(v>32767?32767:v<-32768?-32768:v);}
 /* One block of 64 stereo frames (left in the low half), from the link interrupt. */
-static __attribute__((unused)) void metro_mix(int32_t *block)   /* used with the DSP link */
+static __attribute__((noinline,used)) void metro_mix(int32_t *block)   /* runs from RAM (build_native_frost.py, HOT) */
 {
     static uint32_t phase,beat,at=METRO_WOOD_FRAMES;static unsigned running;
     unsigned i;int32_t gain;

@@ -32,13 +32,6 @@ FROST_HOT FROST_LARGE_ONLY static float overdrive_sample(FrostEffectState *s,flo
  * Same stores, same order: position, valid, distance; the release build pads to the old 24 bytes. */
 typedef char frost_delay_reset_shape[(offsetof(FrostDelay,position)==FROST_DELAY_RESET_BASE+0x90u &&
     offsetof(FrostDelay,valid)==FROST_DELAY_RESET_BASE+0x94u && offsetof(FrostDelay,distance)==FROST_DELAY_RESET_BASE+0x98u)?1:-1];
-#ifdef FROST_CONTROLLER_DELAY
-void frost_controller_delay_reset(void);
-unsigned frost_controller_delay_process(FrostInstance *s,float *x,unsigned count,unsigned tail);
-static void delay_reset(FrostEffectState *s){(void)s;FROST_FAR(frost_controller_delay_reset)();}
-/* Calls outside the 64-sample transport path pass dry. */
-static float delay_sample(FrostEffectState *s,float x,const float *p){(void)s;(void)p;return x;}
-#else
 static void delay_reset(FrostEffectState *s)
 {
     char *b=(char *)s->delay+FROST_DELAY_RESET_BASE;
@@ -50,12 +43,11 @@ static void delay_reset(FrostEffectState *s)
 }
 FROST_HOT FROST_LARGE_ONLY static float delay_sample(FrostEffectState *s,float x,const float *p)
 {return frost_delay_sample(s->delay,x,p);}
-#endif
 static void modulation_reset(FrostEffectState *s){frost_modulation_reset(s->modulation);}
-/* frost_chorus_block reads the FrostModulation pointer at the start of the state. */
-typedef char frost_chorus_block_state[offsetof(FrostEffectState,modulation)==0?1:-1];
+/* frost_chorus_block reads the FrostModulation pointer at the start of the state (FrostChorusState.ring). */
+typedef char frost_chorus_block_state[offsetof(FrostEffectState,modulation)==0 && offsetof(FrostEffectState,chorus.ring)==0?1:-1];
 FROST_HOT FROST_LARGE_ONLY static float chorus_sample(FrostEffectState *s,float x,const float *p)
-{return frost_chorus_sample(s->modulation,x,p);}
+{return frost_chorus_slot_sample(s,x,p);}
 FROST_HOT FROST_LARGE_ONLY static float flanger_sample(FrostEffectState *s,float x,const float *p)
 {return frost_flanger_sample(s->modulation,x,p);}
 static void reverb_reset(FrostEffectState *s){frost_active_reverb_reset(s->reverb);}
@@ -105,15 +97,15 @@ FROST_WRAP_OVL(dynacomp,dynacomp,frost_dynacomp_sample,frost_dynacomp_reset,FROS
 FROST_WRAP_OVL(compplus,compplus,frost_compplus_sample,frost_compplus_reset,FROST_COMPPLUS)
 FROST_WRAP_OVL(ge9,ge9,frost_ge9_sample,frost_ge9_reset,FROST_GE9)
 FROST_WRAP_OVL(ns2,ns2,frost_ns2_sample,frost_ns2_reset,FROST_NS2)
-/* EXPERIMENTAL AMP (FCM). External wrappers (never static: boot-region rule).
- * Settled blocks use the block entry (no latency) via fcm_settled below. */
-void frost_fcm_state_reset(FrostEffectState *s);
-void frost_fcm_state_reset(FrostEffectState *s){frost_fcm_reset(&s->fcm);}
-FROST_HOT FROST_LARGE_ONLY float frost_fcm_state_sample(FrostEffectState *s,float x,const float *p);
+/* NAM. External wrappers (never static: boot-region rule).
+ * Settled blocks use the block entry (no latency) via block_settled below. */
+FROST_GAP_OR() void frost_nam_state_reset(FrostEffectState *s);
+FROST_GAP_OR() void frost_nam_state_reset(FrostEffectState *s){frost_nam_reset(&s->nam);}
+FROST_HOT FROST_LARGE_ONLY float frost_nam_state_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
-FROST_HOT FROST_LARGE_ONLY float frost_fcm_state_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->fcm,x,p,FROST_FCM);}
+FROST_HOT FROST_LARGE_ONLY float frost_nam_state_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->nam,x,p,FROST_NAM);}
 #else
-FROST_HOT FROST_LARGE_ONLY float frost_fcm_state_sample(FrostEffectState *s,float x,const float *p){return frost_fcm_sample(&s->fcm,x,p);}
+FROST_HOT FROST_LARGE_ONLY float frost_nam_state_sample(FrostEffectState *s,float x,const float *p){return frost_nam_sample(&s->nam,x,p);}
 #endif
 FROST_XCODE void frost_new_ns1x_reset(FrostEffectState *s);   /* 32c: cold, flash */
 FROST_XCODE void frost_new_ns1x_reset(FrostEffectState *s){frost_ns1x_reset(&s->ns1x);}
@@ -455,7 +447,12 @@ FROST_XCODE float frost_x_autopan_sample(FrostEffectState *s,float x,const float
 #endif
 /* effects/pitchdly (Airwindows PitchDelay port): its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s){frost_pitchdly_reset(&s->pitchdly);}
+/* 2026-12-24 (option A): beside LOFI the ring pointer has bit 0 set and the rate sits after the words (effects/delay/
+ * delay.h FROST_RING_RATE_AFTER); the resident reset then runs without the ring (no header write), and the rate is reset
+ * here, in dsp-data flash, so the resident code keeps its size. */
+FROST_XCODE void frost_x_pitchdly_reset(FrostEffectState *s)
+{FrostDelay *r=s->pitchdly.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_pitchdly_reset(&s->pitchdly);return;}
+ s->pitchdly.ring=0;frost_pitchdly_reset(&s->pitchdly);s->pitchdly.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_PITCHDLY_WORDS));}
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_pitchdly_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->pitchdly,x,p,FROST_PITCHDLY);}
@@ -570,9 +567,83 @@ FROST_XCODE float frost_x_formant_sample(FrostEffectState *s,float x,const float
 #else
 FROST_XCODE float frost_x_formant_sample(FrostEffectState *s,float x,const float *p){return frost_formant_sample(&s->formant,x,p);}
 #endif
+/* effects/antdly (ANT DELAY): its own overlay module, the same wrapper pattern; the ring is the delay workspace's tail. */
+FROST_XCODE void frost_x_antdly_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_antdly_reset(FrostEffectState *s){frost_antdly_reset(&s->antdly);}
+FROST_XCODE float frost_x_antdly_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_antdly_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->antdly,x,p,FROST_ANTDLY);}
+#else
+FROST_XCODE float frost_x_antdly_sample(FrostEffectState *s,float x,const float *p){return frost_antdly_sample(&s->antdly,x,p);}
+#endif
+/* effects/steps: its own overlay module, the same wrapper pattern; no workspace. */
+FROST_XCODE void frost_x_steps_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_steps_reset(FrostEffectState *s){frost_steps_reset(&s->steps);}
+FROST_XCODE float frost_x_steps_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_steps_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->steps,x,p,FROST_STEPS);}
+#else
+FROST_XCODE float frost_x_steps_sample(FrostEffectState *s,float x,const float *p){return frost_steps_sample(&s->steps,x,p);}
+#endif
+/* effects/synth: its own overlay module, the same wrapper pattern; no workspace. */
+FROST_XCODE void frost_x_synth_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_synth_reset(FrostEffectState *s){frost_synth_reset(&s->synth);}
+FROST_XCODE float frost_x_synth_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_synth_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->synth,x,p,FROST_SYNTH);}
+#else
+FROST_XCODE float frost_x_synth_sample(FrostEffectState *s,float x,const float *p){return frost_synth_sample(&s->synth,x,p);}
+#endif
+/* effects/whammy: its own overlay module, the same wrapper pattern; the history is the modulation workspace. */
+FROST_XCODE void frost_x_whammy_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_whammy_reset(FrostEffectState *s){frost_whammy_reset(&s->whammy);}
+FROST_XCODE float frost_x_whammy_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_whammy_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->whammy,x,p,FROST_WHAMMY);}
+#else
+FROST_XCODE float frost_x_whammy_sample(FrostEffectState *s,float x,const float *p){return frost_whammy_sample(&s->whammy,x,p);}
+#endif
+/* effects/grain: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
+FROST_XCODE void frost_x_grain_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_grain_reset(FrostEffectState *s){frost_grain_reset(&s->grain);}
+FROST_XCODE float frost_x_grain_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_grain_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->grain,x,p,FROST_GRAIN);}
+#else
+FROST_XCODE float frost_x_grain_sample(FrostEffectState *s,float x,const float *p){return frost_grain_sample(&s->grain,x,p);}
+#endif
+/* effects/pad: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
+FROST_XCODE void frost_x_pad_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_pad_reset(FrostEffectState *s){frost_pad_reset(&s->pad);}
+FROST_XCODE float frost_x_pad_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_pad_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->pad,x,p,FROST_PAD);}
+#else
+FROST_XCODE float frost_x_pad_sample(FrostEffectState *s,float x,const float *p){return frost_pad_sample(&s->pad,x,p);}
+#endif
+/* effects/harmny: its own overlay module, the same wrapper pattern; the history is the modulation workspace. */
+FROST_XCODE void frost_x_harmny_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_harmny_reset(FrostEffectState *s){frost_harmny_reset(&s->harmny);}
+FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->harmny,x,p,FROST_HARMNY);}
+#else
+FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float *p){return frost_harmny_sample(&s->harmny,x,p);}
+#endif
+/* effects/basseq: its own overlay module, the same wrapper pattern; no workspace. */
+FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s){frost_basseq_reset(&s->basseq);}
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->basseq,x,p,FROST_BASSEQ);}
+#else
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_basseq_sample(&s->basseq,x,p);}
+#endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
-FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
+FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s)   /* 2026-12-24 (option A): as PITCHDLY's */
+{FrostDelay *r=s->lofi.ring;if(!((uintptr_t)r&FROST_RING_RATE_AFTER)){frost_lofi_reset(&s->lofi);return;}
+ s->lofi.ring=0;frost_lofi_reset(&s->lofi);s->lofi.ring=r;frost_dr_reset(frost_ring_rate(r,FROST_LOFI_WORDS));}
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p);
 #ifdef FROST_OVERLAYS
 FROST_XCODE float frost_x_lofi_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->lofi,x,p,FROST_LOFI);}
@@ -617,6 +688,9 @@ FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float
 #endif
 /* effects/linesel: what the OFF (or fading) selectors took out of the chain in this block. No
  * history to reset (a route commit may come before the output stage has collected the block). */
+/* 2026-12-20: the ring owner beside a tail delay, set by frost_ring_bind (engine/chain.h); zero: none. */
+const unsigned *frost_ring_owner FROST_RAM_TAIL_APPEND;
+int16_t *frost_duckverb_rev;   /* 2026-12-20 (option 2): effects/duckverb/duckverb.h */
 float frost_line_tap[FROST_SIDE_BLOCK] FROST_RAM_TAIL_APPEND;
 unsigned frost_line_used FROST_RAM_TAIL_APPEND;
 const float *frost_chain_dry FROST_RAM_TAIL_APPEND;
@@ -745,7 +819,7 @@ static const FrostParameter frost_params_eq[] FROST_XRODATA={FROST_EQ_PARAMETERS
 static const FrostParameter frost_params_ir[] FROST_XRODATA={FROST_IR_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_overdrive[] FROST_XRODATA={FROST_OVERDRIVE_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_delay[] FROST_XRODATA={FROST_DELAY_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
-static const FrostParameter frost_params_chorus[] FROST_XRODATA={FROST_CHORUS_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
+static const FrostParameter frost_params_chorus[] FROST_XRODATA={FROST_PARAM_CHORUS_RATE(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_MOD_DEPTH(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_CHORUS_MIX(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_CHORUS_INSTR(FROST_PARAMETER_DSP_NAMED_STEPPED)};
 static const FrostParameter frost_params_flanger[] FROST_XRODATA={FROST_FLANGER_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_reverb[] FROST_XRODATA={FROST_PARAM_REVERB_DECAY(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_DAMP(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_MIX(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_QUALITY(FROST_PARAMETER_DSP_NAMED_STEPPED)};
 #define FROST_LIB_PARAMS(id,short_name,title,LIST,category) static const FrostParameter frost_params_##id[] FROST_XRODATA={LIST(FROST_LIB_DSP_NAMED)};
@@ -792,7 +866,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_COMPPLUS,"BLEND",0,FROST_LIB_COMPPLUS,0,compplus,sizeof(FrostCompPlus),0),
     FROST_LIB_ENTRY(FROST_GE9,"EQ-9",0,FROST_LIB_GE9,0,ge9,sizeof(FrostGE9),0),
     FROST_LIB_ENTRY(FROST_NS2,"NOISE",0,FROST_LIB_NS2,0,ns2,sizeof(FrostNS2),0),
-    FROST_EFFECT_ENTRY("AMP",FROST_LIB_COUNT(FROST_LIB_FCM),frost_params_FROST_FCM,sizeof(FrostFcm),sizeof(FrostModulation),frost_fcm_state_reset,frost_fcm_state_sample),
+    FROST_EFFECT_ENTRY("AMP",FROST_LIB_COUNT(FROST_LIB_NAM),frost_params_FROST_NAM,sizeof(FrostNam),sizeof(FrostModulation),frost_nam_state_reset,frost_nam_state_sample),
     FROST_LIB_ENTRY(FROST_DROP,"DROP",0,FROST_LIB_DROP,0,drop,sizeof(FrostDropTune),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_NS1X,"NOISEX",0,FROST_LIB_NS1X,0,frost_new_ns1x,sizeof(FrostNS1X),0),
     FROST_LIB_ENTRY(FROST_MULTIBAND,"MB-CMP",0,FROST_LIB_MULTIBAND,0,frost_new_multiband,sizeof(FrostMultiband),0),
@@ -870,6 +944,14 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_ENSEMBLE,"ENSEMBLE",0,FROST_LIB_ENSEMBLE,0,frost_x_ensemble,sizeof(FrostEnsemble),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_FLUTTER,"FLUTTER",0,FROST_LIB_FLUTTER,0,frost_x_flutter,sizeof(FrostFlutter),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_FORMANT,"FORMANT",0,FROST_LIB_FORMANT,0,frost_x_formant,sizeof(FrostFormant),0),
+    FROST_LIB_ENTRY(FROST_ANTDLY,"ANTDLY",0,FROST_LIB_ANTDLY,0,frost_x_antdly,sizeof(FrostAntDelay),0),
+    FROST_LIB_ENTRY(FROST_STEPS,"STEPS",0,FROST_LIB_STEPS,0,frost_x_steps,sizeof(FrostSteps),0),
+    FROST_LIB_ENTRY(FROST_SYNTH,"SYNTH",0,FROST_LIB_SYNTH,0,frost_x_synth,sizeof(FrostSynth),0),
+    FROST_LIB_ENTRY(FROST_WHAMMY,"WHAMMY",0,FROST_LIB_WHAMMY,0,frost_x_whammy,sizeof(FrostWhammy),sizeof(FrostModulation)),
+    FROST_LIB_ENTRY(FROST_GRAIN,"GRAIN",0,FROST_LIB_GRAIN,0,frost_x_grain,sizeof(FrostGrain),sizeof(FrostDelay)),
+    FROST_LIB_ENTRY(FROST_PAD,"PAD",0,FROST_LIB_PAD,0,frost_x_pad,sizeof(FrostPad),sizeof(FrostDelay)),
+    FROST_LIB_ENTRY(FROST_HARMNY,"HARMNY",0,FROST_LIB_HARMNY,0,frost_x_harmny,sizeof(FrostHarmny),sizeof(FrostModulation)),
+    FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,frost_x_basseq,sizeof(FrostBassEq),0),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
@@ -881,9 +963,6 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
 {
     unsigned j;const FrostEffect *d=frost_effect_find(type);
     if(frost_type_workspace(type)!=FROST_WORKSPACE_NONE && !workspace
-#ifdef FROST_CONTROLLER_DELAY
-       && !frost_type_is_delay(type)
-#endif
       )d=0;
     s->type=d?type:FROST_EMPTY;s->wet=s->wet_target=0.0f;
     s->bypass_policy=FROST_BYPASS_KEEP_HISTORY;s->suspended=0;
@@ -891,21 +970,21 @@ FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,voi
         s->target[j]=s->current[j]=d && j<d->parameter_count?d->parameters[j].initial:0.0f;
     s->current[FROST_PARAMETERS]=0.0f;
     if(d && type==FROST_IR){const float identity=1.0f;s->state.ir=(FrostIR *)workspace;(void)frost_ir_load(s->state.ir,&identity,1);}
-#ifdef FROST_CONTROLLER_DELAY
-    else if(d && frost_type_is_delay(type)){s->state.delay=0;FROST_FAR(frost_controller_delay_reset)();}
-#endif
     else if(d && type==FROST_DELAY){s->state.delay=(FrostDelay *)workspace;d->reset(&s->state);}
     else if(d && (type==FROST_CHORUS || type==FROST_FLANGER)){s->state.modulation=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_REVERB){s->state.reverb=(FrostReverbWorkspace *)workspace;d->reset(&s->state);}
     else if(d && (type==FROST_DD3)){s->state.dd3.ring=(FrostDelay *)workspace;d->reset(&s->state);}
-    else if(d && (type==FROST_TAPE || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DUALECHO || type==FROST_TAPESTOP || type==FROST_PITCHDLY)){s->state.tape.ring=(FrostDelay *)workspace;d->reset(&s->state);}   /* SHIMMER, FREEZE: ring at the same offset */
-    else if(d && (type==FROST_TAPE || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DUALECHO || type==FROST_TAPESTOP || type==FROST_HAVOC)){s->state.tape.ring=(FrostDelay *)workspace;d->reset(&s->state);}   /* SHIMMER, FREEZE: ring at the same offset */
+    else if(d && (type==FROST_TAPE || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DUALECHO || type==FROST_TAPESTOP || type==FROST_PITCHDLY || type==FROST_GRAIN || type==FROST_PAD)){s->state.tape.ring=(FrostDelay *)workspace;d->reset(&s->state);}   /* SHIMMER, FREEZE: ring at the same offset */
+    else if(d && (type==FROST_TAPE || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_REVERSE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DUALECHO || type==FROST_TAPESTOP || type==FROST_HAVOC || type==FROST_GRAIN || type==FROST_PAD)){s->state.tape.ring=(FrostDelay *)workspace;d->reset(&s->state);}   /* SHIMMER, FREEZE: ring at the same offset */
     else if(d && type==FROST_PINGPONG){s->state.pingpong.ring=(FrostDelay *)workspace;d->reset(&s->state);}
+#ifndef FROST_ANTDLY_IN_ADMISSION   /* the release DSP binds the ring after the route commit (frost_ovl_plan_load) */
+    else if(d && type==FROST_ANTDLY){s->state.antdly.ring=(FrostDelay *)workspace;d->reset(&s->state);}   /* no ring: dry (effects/antdly) */
+#endif
     else if(d && (type==FROST_DM2)){s->state.dm2.ring=(FrostDelay *)workspace;d->reset(&s->state);}
     else if(d && (type==FROST_RV6 || type==FROST_SPRING)){s->state.reverb_model.ws=(FrostReverbWorkspace *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_POG){s->state.octave.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && type==FROST_DROP){s->state.drop.ring=(FrostModulation *)workspace;d->reset(&s->state);}
-    else if(d && type==FROST_FCM){s->state.fcm.ring=(FrostModulation *)workspace;d->reset(&s->state);}
+    else if(d && type==FROST_NAM){s->state.nam.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d && frost_type_is_modulation(type) && type!=FROST_CHORUS && type!=FROST_FLANGER){s->state.mod.ring=(FrostModulation *)workspace;d->reset(&s->state);}
     else if(d)d->reset(&s->state);
 }
@@ -916,13 +995,13 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_DELAY:return s->state.delay;
     case FROST_DD3:return s->state.dd3.ring;
     case FROST_DM2:return s->state.dm2.ring;
-    case FROST_TAPE:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_HAVOC:return s->state.tape.ring;
+    case FROST_TAPE:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:case FROST_TAPESTOP:case FROST_HAVOC:case FROST_GRAIN:case FROST_PAD:return s->state.tape.ring;
     case FROST_PINGPONG:return s->state.pingpong.ring;
     case FROST_CHORUS:case FROST_FLANGER:return s->state.modulation;
     case FROST_POG:return s->state.octave.ring;
     case FROST_DROP:return s->state.drop.ring;
-    case FROST_FCM:return s->state.fcm.ring;
-    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:return s->state.mod.ring;
+    case FROST_NAM:return s->state.nam.ring;
+    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_WHAMMY:case FROST_HARMNY:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;
     case FROST_RV6:case FROST_SPRING:return s->state.reverb_model.ws;
     default:return 0;
@@ -931,9 +1010,6 @@ const void *frost_instance_workspace(const FrostInstance *s)
 void frost_instance_reset_history(FrostInstance *s)
 {
     const FrostEffect *d=frost_effect_find(s->type);
-#ifdef FROST_CONTROLLER_DELAY
-    if(frost_type_is_delay(s->type)){FROST_FAR(frost_controller_delay_reset)();return;}
-#endif
     if(d)d->reset(&s->state);
     /* 31a: the descriptor reset clears the IR's time ring; its FFT histories too. */
     if(d && s->type==FROST_IR)frost_ir_fft_reset(s->state.ir);
@@ -983,9 +1059,6 @@ FROST_NOINLINE float frost_instance_sample(FrostInstance *s,float input)
 {
     const FrostEffect *d=frost_effect_find(s->type);
     if(!d)return input;
-#ifdef FROST_CONTROLLER_DELAY
-    if(frost_type_is_delay(s->type))return input;
-#endif
     return instance_step(s,d,input);
 }
 /* One effect's code stays hot for the whole block instead of every slot's code
@@ -1220,6 +1293,63 @@ FROST_NOINLINE FROST_HOT FROST_XCODE unsigned frost_spring_settled(FrostInstance
  * only by these LARGE-resident loops; frost_signal_valid is unchanged. */
 static inline __attribute__((always_inline)) int settled_valid(float x)
 {union {float f;uint32_t u;} v;v.f=x;return (v.u&0x7fffffffu)<=0x41800000u;}
+/* A settled GAIN block repeats the same one-frame gain calculation. Keep
+ * the validity check at each frame so the history stops on the fault. */
+#if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
+FROST_NOINLINE FROST_HOT FROST_XCODE_TAIL_APPEND static unsigned gain_settled_block(FrostInstance *s,float *x,unsigned count,float wet)
+#else
+FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
+#endif
+{
+    const float base=frost_db_to_gain(s->current[0]);
+    const float gain=base+(base-base);
+    const float bright=frost_gainboost_brightness(s->current[1]);
+    const float lift=0.6f*bright;
+    float history=s->state.gainboost.bright;
+    unsigned n;
+    for(n=0;n<count;++n){
+        const float in=x[n];
+        const float v=bright>0.001f?frost_gainboost_lift(&history,in,lift):in;
+        float y=v*gain;
+        FROST_OPAQUE(y);
+        x[n]=in+wet*(y-in);
+        if(!settled_valid(x[n]))break;
+    }
+    s->state.gainboost.bright=history;
+    return n;
+}
+#if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
+FROST_NOINLINE FROST_HOT FROST_CORE __attribute__((section(".lcode"),optimize("Os","no-tree-loop-distribute-patterns"))) static unsigned gain_settled(FrostInstance *s,float *x,unsigned count,float wet)
+{
+    /* BRIGHT at 0, the usual case, plays from RAM; the same loop in serial
+     * flash cost up to 4,000 cycles a block more when its cache lines were
+     * taken (2026-12-24). Any other BRIGHT stays in flash. This function has
+     * exactly the 92 bytes it always had, so nothing after it moves: wet
+     * waits in an integer register because saving d8 would not fit. */
+    union {float f;uint32_t u;} bright,mix;
+    float gain;
+    unsigned n=0;
+    bright.f=s->current[1];
+    if(__builtin_expect(bright.u!=0u,0))return gain_settled_block(s,x,count,wet);
+    mix.f=wet;
+    __asm__("":"+l"(mix.u));
+    gain=frost_db_to_gain(s->current[0]);
+    __asm__("":"+l"(mix.u));
+    {
+        const float w=mix.f;
+        for(;n<count;++n){
+            const float in=*x;
+            float y=in*gain;
+            union {float f;uint32_t u;} z;
+            FROST_OPAQUE(y);
+            z.f=in+w*(y-in);
+            *x++=z.f;
+            if((z.u<<1)>0x83000000u)break;   /* settled_valid, two bytes shorter */
+        }
+    }
+    return n;
+}
+#endif
 #define FROST_SETTLED_LOOP(name,expr) \
 FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settled(FrostInstance *s,float *x,unsigned count,float wet) \
 { \
@@ -1227,19 +1357,16 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settl
     for(n=0;n<count;++n){float in=x[n],y=(expr);FROST_OPAQUE(y);x[n]=in+wet*(y-in);if(!settled_valid(x[n]))return n;} \
     return count; \
 }
-FROST_SETTLED_LOOP(gain,gain_sample(st,in,p))
 FROST_SETTLED_LOOP(gate,gate_sample(st,in,p))
 FROST_SETTLED_LOOP(eq,eq_sample(st,in,p))
 FROST_SETTLED_LOOP(ds1,frost_ds1_sample(&st->drive,in,p))
 /* 31h: CE-2 and DELAY settle in LARGE without the indirect table call. */
 FROST_SETTLED_LOOP(ce2,frost_ce2_sample(&st->mod,in,p))
-#ifndef FROST_CONTROLLER_DELAY
 FROST_SETTLED_LOOP(delay,frost_delay_sample(st->delay,in,p))
-#endif
 #undef FROST_SETTLED_LOOP
-/* EXPERIMENTAL AMP (FCM): settled blocks through the block kernel, then the
+/* NAM, the amp heads, CHORUS and others: settled blocks through the block kernel, then the
  * generic wet mix and validity sequence. No added latency. */
-FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM FROST_COLD static unsigned fcm_settled(FrostInstance *s,float *x,unsigned count,float wet,FrostBlockFn kernel)
+FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM FROST_COLD static unsigned block_settled(FrostInstance *s,float *x,unsigned count,float wet,FrostBlockFn kernel)
 {
     float y[64];unsigned base,m,n;
     for(base=0;base<count;base+=m){
@@ -1259,11 +1386,11 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM FROST_COLD static unsigned fcm_settled(
 /* Flash-resident (LARGE is full): only runs while a knob moves; the model work
  * itself is the loaded overlay kernel. */
 /* External linkage keeps it out of the boot-adjacent region (DSP boot layout rule). */
-unsigned frost_fcm_ramped(FrostInstance *s,const FrostEffect *d,float *x,unsigned count);
-FROST_NOINLINE FROST_HOT unsigned frost_fcm_ramped(FrostInstance *s,const FrostEffect *d,float *x,unsigned count)
+unsigned frost_nam_ramped(FrostInstance *s,const FrostEffect *d,float *x,unsigned count);
+FROST_NOINLINE FROST_HOT unsigned frost_nam_ramped(FrostInstance *s,const FrostEffect *d,float *x,unsigned count)
 {
     float y[64],wet[64],p0[FROST_PARAMETERS+1];unsigned base,m,n,j;
-    FrostBlockFn kernel=frost_fcm_block_kernel;
+    FrostBlockFn kernel=frost_nam_block_kernel;
     for(base=0;base<count;base+=m){
         m=count-base;if(m>64u)m=64u;
         for(j=0;j<=FROST_PARAMETERS;++j)p0[j]=s->current[j];
@@ -1292,7 +1419,7 @@ FROST_NOINLINE FROST_HOT unsigned frost_fcm_ramped(FrostInstance *s,const FrostE
  * (same end state), the wet ramp stays per sample, and the kernel runs with
  * the chunk's end parameters: the RV-6 block kernel, the resident overlay
  * kernel, or the plain sample function. Parameters move in 64-sample steps
- * (1.45 ms) along the same glide, like AMP's frost_fcm_ramped. KEEP policy
+ * (1.45 ms) along the same glide, like AMP's frost_nam_ramped. KEEP policy
  * only; CUT slots keep the per-sample path (suspension). */
 unsigned frost_instance_edit(FrostInstance *s,const FrostEffect *d,float *x,unsigned count);
 FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned frost_instance_edit(FrostInstance *s,const FrostEffect *d,float *x,unsigned count)
@@ -1310,6 +1437,25 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned frost_instance_edit(FrostInsta
             s->current[j]=value;
         }
         s->current[FROST_PARAMETERS]=s->wet_target;s->suspended=0;
+#if defined(FROST_OVERLAYS)
+        /* The block entry, where there is one: the sample entries are that block for one sample, set-up included, and
+         * SHIMMER's set-up 64 times a block was over the block's time (pedal, 2026-12-23). */
+        {FrostOvlKernel k=0;FrostBlockFn f=0;
+        if(s->type<FROST_EFFECTS){k=frost_ovl_kernel[s->type];f=frost_ovl_block[s->type];}
+        if(s->type>=FROST_DELUXE && s->type<=FROST_5150)f=frost_amphead_block_kernel;
+        if(s->type==FROST_RV6)frost_active_rv6_block(&s->state.reverb_model,x+base,y,m,s->current);
+#ifdef frost_active_spring_block
+        else if(s->type==FROST_SPRING)frost_active_spring_block(&s->state.reverb_model,x+base,y,m,s->current);
+#endif
+        else if(f)f(&s->state,x+base,y,m,s->current,0);
+        else{
+            if(!k)k=(FrostOvlKernel)d->sample;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+            __asm__ volatile("nop.w\n\tnop.w\n\tnop.w\n\tnop.w\n\tnop.w");   /* keeps this function at its 544 bytes: later LARGE code must not move */
+#endif
+            for(n=0;n<m;++n)y[n]=k(&s->state,x[base+n],s->current);
+        }}
+#else
         if(s->type>=FROST_DELUXE && s->type<=FROST_5150 && frost_amphead_block_kernel)frost_amphead_block_kernel(&s->state,x+base,y,m,s->current,0);
         else if(s->type==FROST_RV6)frost_active_rv6_block(&s->state.reverb_model,x+base,y,m,s->current);
 #ifdef frost_active_spring_block
@@ -1323,6 +1469,7 @@ FROST_NOINLINE FROST_HOT FROST_AUDIO_RAM unsigned frost_instance_edit(FrostInsta
 #endif
             for(n=0;n<m;++n)y[n]=d->sample(&s->state,x[base+n],s->current);
         }
+#endif
         for(n=0;n<m;++n){float in=x[base+n];x[base+n]=in+wet[n]*(y[n]-in);if(!frost_signal_valid(x[base+n]))return base+n;}
     }
     return count;
@@ -1547,9 +1694,6 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
 #endif
         return count;
     }
-#ifdef FROST_CONTROLLER_DELAY
-    if(frost_type_is_delay(s->type))return FROST_FAR(frost_controller_delay_process)(s,x,count,frost_tail_on(s,d));
-#endif
 #ifndef FROST_NO_TAILS   /* only host tests that compare block kernels with the per-sample reference */
     if(s->wet_target!=1.0f || s->wet!=1.0f){n=frost_tail_process(s,x,count);if(n!=FROST_TAIL_PASS)return n;}   /* beta.10 tails */
 #endif
@@ -1600,19 +1744,17 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         case FROST_EQ:return eq_settled(s,x,count,wet);
         case FROST_DS1:return ds1_settled(s,x,count,wet);
         case FROST_CE2:return ce2_settled(s,x,count,wet);
-#ifndef FROST_CONTROLLER_DELAY
         case FROST_DELAY:return delay_settled(s,x,count,wet);
-#endif
-        case FROST_FCM:if(frost_fcm_block_kernel)return fcm_settled(s,x,count,wet,frost_fcm_block_kernel);break;
+        case FROST_NAM:if(frost_nam_block_kernel)return block_settled(s,x,count,wet,frost_nam_block_kernel);break;
         case FROST_DELUXE:case FROST_TWIN:case FROST_AC30:case FROST_JC120:case FROST_JCM800:case FROST_RECTIFIER:case FROST_5150:
-            if(frost_amphead_block_kernel)return fcm_settled(s,x,count,wet,frost_amphead_block_kernel);break;
-        case FROST_SL100:if(frost_sl100_block_kernel)return fcm_settled(s,x,count,wet,frost_sl100_block_kernel);break;   /* beta.14 */
+            if(frost_amphead_block_kernel)return block_settled(s,x,count,wet,frost_amphead_block_kernel);break;
+        case FROST_SL100:if(frost_sl100_block_kernel)return block_settled(s,x,count,wet,frost_sl100_block_kernel);break;   /* beta.14 */
         /* 9-slot work: CHORUS settles through its block entry (bit-identical); overlay
          * types with a block entry (TS, DIGI, GE-9, drives) through frost_ovl_block. */
-        case FROST_CHORUS:return fcm_settled(s,x,count,wet,frost_chorus_block);
+        case FROST_CHORUS:return block_settled(s,x,count,wet,frost_chorus_block);
         default:
 #ifdef FROST_OVERLAYS
-            if(s->type<FROST_EFFECTS && frost_ovl_block[s->type])return fcm_settled(s,x,count,wet,frost_ovl_block[s->type]);
+            if(s->type<FROST_EFFECTS && frost_ovl_block[s->type])return block_settled(s,x,count,wet,frost_ovl_block[s->type]);
             if(s->type<FROST_EFFECTS && frost_ovl_kernel[s->type])return ovl_settled(s,x,count,wet,frost_ovl_kernel[s->type]);
 #endif
             break;
@@ -1623,9 +1765,9 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         }
         return count;
     }
-    if(s->type==FROST_FCM && frost_fcm_block_kernel && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY)return frost_fcm_ramped(s,d,x,count);
+    if(s->type==FROST_NAM && frost_nam_block_kernel && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY)return frost_nam_ramped(s,d,x,count);
 #ifdef FROST_EDIT_BLOCKS
-    if(count && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY && s->type!=FROST_FCM && s->type!=FROST_IR && s->type!=FROST_REVERB)
+    if(count && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY && s->type!=FROST_NAM && s->type!=FROST_IR && s->type!=FROST_REVERB)
         return frost_instance_edit(s,d,x,count);
 #endif
 per_sample:

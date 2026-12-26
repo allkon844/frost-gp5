@@ -33,7 +33,7 @@ The pedal has two controls: the **PARA** knob and the **footswitch**.
 | Push and hold PARA (on a home screen) | Open GLOBAL SETTINGS. |
 | Push the footswitch (on a home screen) | Switch the selected block on or off. On the LIST screen, go to the next preset or song part. |
 | Push the footswitch (in a menu) | Go back one level. This cancels a choice that you did not confirm. |
-| Push and hold the footswitch (on a home screen) | Open the tuner, or go back one preset or song part. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
+| Push and hold the footswitch (on a home screen) | Open the tuner, or go back one preset or song part. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER** or **BACK**). |
 
 A block switches when you lift your foot.
 
@@ -90,8 +90,8 @@ The card is always light (the paper colour of the Flat Lite skin), with black te
 
 | Control | Action |
 |---|---|
-| Push the footswitch | Load the next preset. After the last preset, the first preset loads. |
-| Push and hold the footswitch | Open the tuner, or load the previous preset. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
+| Push the footswitch | Go to the next preset slot. After slot 60 comes slot 01. An empty slot shows **EMPTY** and loads an empty chain. |
+| Push and hold the footswitch | Open the tuner, or load the previous preset. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER** or **BACK**). |
 | Push PARA | Open the preset list. |
 | Turn PARA | Go back to the blocks of the chain. |
 
@@ -106,8 +106,8 @@ at the top of the list, saves the current sound in the current preset. **BACK**,
 <td align="center"><img src="../assets/docs/screen-list-song.png" alt="LIST screen with a song" width="330"><br><sub>The song card: song NIGHT RIDE, part INTRO</sub></td>
 <td align="center"><img src="../assets/docs/screen-list-song-part-2.png" alt="The next part of the song" width="330"><br><sub>Push the footswitch: the next part (SOLO)</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-list-song-next.png" alt="The next song" width="330"><br><sub>Push PARA: the next song (SLOW BURN, VERSE)</sub></td>
-<td></td>
+<td align="center"><img src="../assets/docs/screen-list-song-pick.png" alt="A picked song" width="330"><br><sub>Turn PARA: pick a song (SLOW BURN); the sound stays</sub></td>
+<td align="center"><img src="../assets/docs/screen-list-song-next.png" alt="The picked song started" width="330"><br><sub>Push the footswitch or PARA: the song starts</sub></td>
 </tr></table>
 
 The song card shows the song name in a band at the top and the current part below it. Both are as large as
@@ -124,10 +124,10 @@ The colours tell you where you are:
 
 | Control | Action |
 |---|---|
-| Push the footswitch | Go to the next part. After the last part of a song, the next song starts. |
-| Push and hold the footswitch | Open the tuner, or go to the previous part. GLOBAL SETTINGS → DISPLAY → **HOLD** sets this (**TUNER** or **BACK**). |
-| Push PARA | Go to the next song. |
-| Turn PARA | Go back to the blocks of the chain. |
+| Push the footswitch | Go to the next part. After the last part, the song starts again (DISPLAY → **LOOP** = **SONG**, the default) or the next song starts (**SETLIST**). If a song is picked, start that song. |
+| Push and hold the footswitch | Open the tuner, go to the previous part or start the next song. GLOBAL SETTINGS → FOOTSWITCH → **HOLD** sets this (**TUNER**, **BACK** or **SONG**). |
+| Turn PARA | Pick a song. The sound does not change until you start the song. |
+| Push PARA | Start the picked song. If no song is picked, go to the blocks of the chain. |
 
 You make the songs and the setlist on the website. You cannot make them on the pedal. Refer to
 [Songs and setlists](User%20Guide.md#7-songs-and-setlists) in the User Guide.
@@ -208,7 +208,7 @@ After the parameters, the menu has these controls:
 <td align="center"><img src="../assets/docs/screen-block-position.png" alt="POSITION" width="330"><br><sub>POSITION: the place of the block in the chain</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-remove-sure.png" alt="REMOVE asks SURE" width="330"><br><sub>REMOVE asks <b>SURE</b> before it removes the effect</sub></td>
 </tr><tr>
-<td align="center"><img src="../assets/docs/screen-block-power.png" alt="CTL and POWER" width="330"><br><sub>CTL and POWER: slide switches</sub></td>
+<td align="center"><img src="../assets/docs/screen-block-power.png" alt="POWER" width="330"><br><sub>POWER: a slide switch, like CTL</sub></td>
 <td align="center"><img src="../assets/docs/screen-block-back.png" alt="BACK" width="330"><br><sub>BACK: the last control</sub></td>
 </tr></table>
 
@@ -233,7 +233,7 @@ In CTL mode, the footswitch switches a group of blocks together. Each preset kee
 
 1. Open the menu of a block. Select **CTL**, push PARA, select **ON** and push PARA.
 2. Do step 1 again for each block of the group.
-3. Set GLOBAL SETTINGS → DISPLAY → **FOOTSW** to **CTL**.
+3. Set GLOBAL SETTINGS → FOOTSWITCH → **FOOTSW** to **CTL**.
 4. Save the preset to keep the group.
 
 When the signal chain is **LARGE**, CTL mode shows only the blocks of the group. Turn PARA to move from one of these
@@ -252,8 +252,8 @@ If no block is in the group, the chain shows all the blocks. For more data about
 
 ## 8. Global settings
 
-Push and hold PARA on a home screen to open GLOBAL SETTINGS. The settings are in four menus: **AUDIO**,
-**DISPLAY**, **TAP TEMPO** and **SYSTEM**.
+Push and hold PARA on a home screen to open GLOBAL SETTINGS. The settings are in five menus: **AUDIO**,
+**DISPLAY**, **FOOTSWITCH**, **TAP TEMPO** and **SYSTEM**.
 
 <table><tr>
 <td align="center"><img src="../assets/docs/screen-settings.png" alt="GLOBAL SETTINGS" width="330"><br><sub>GLOBAL SETTINGS</sub></td>
@@ -278,9 +278,15 @@ The **DISPLAY** menu has these settings:
 | **HOME** | CHAIN, STOMP | The home screen. |
 | **LIST** | PRESETS, SETLIST | What the LIST screen shows (refer to [section 3](#3-the-list-screen-presets-or-songs)). |
 | **CHAIN** | SMALL, MEDIUM, LARGE | The size of the signal chain. |
+| **LOOP** | SONG, SETLIST | What comes after the last part of a song: its first part (**SONG**, the default) or the next song (**SETLIST**). |
 | **BRIGHT** | 0% to 100% | The brightness of the screen. |
-| **HOLD** | TUNER, BACK | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. |
+
+The **FOOTSWITCH** menu has these settings:
+
+| Setting | Values | Use |
+|---|---|---|
 | **FOOTSW** | BLOCK, CTL, A/B | What the footswitch switches on the chain: the selected block (**BLOCK**, the default), the CTL group, or **A/B**: the current preset and the one before it, in turn. This row shows only when HOME is CHAIN. On STOMP it always switches the selected block. |
+| **HOLD** | TUNER, BACK, SONG | What a footswitch hold does on every home screen: the chain, STOMP and the LIST screen. **TUNER** (default) opens the tuner. **BACK** loads the previous preset, or goes to the previous song part when LIST is SETLIST; the screen stays. **SONG** starts the next song, or opens the tuner when LIST is PRESETS. |
 | **LED ON** | EFFECT, a colour | The footswitch light when the block is on. **EFFECT** (the default) uses the colour of the effect. |
 | **LED OFF** | DARK, a dim colour | The footswitch light when the block is off. **DARK** is the default; RED, BLUE, WHITE and EFFECT are dim. |
 
@@ -311,7 +317,7 @@ User Guide.
 
 <p align="center"><img src="../assets/docs/screen-tuner.png" alt="Tuner" width="330"><br><sub>The tuner</sub></p>
 
-Push and hold the footswitch on a home screen to open the tuner (DISPLAY → **HOLD** = **TUNER**, the default). The tuner shows the note and the difference in cents. The bar is
+Push and hold the footswitch on a home screen to open the tuner (FOOTSWITCH → **HOLD** = **TUNER**, the default). The tuner shows the note and the difference in cents. The bar is
 green when the string is in tune. Push the footswitch to close the tuner: the sound fades back in from silence over about a third of a second.
 
 ## 10. Screen colours

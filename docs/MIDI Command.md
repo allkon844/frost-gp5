@@ -20,7 +20,7 @@ Start here: [Load a preset](#load-a-preset) ·
 ## Load a preset
 
 Choose **PC / Program Change**, channel **1**. PC selects a saved preset or
-navigates between stored presets. CC changes controls and performance settings.
+navigates between presets. CC changes controls and performance settings.
 
 | Saved preset / action | Program number sent over MIDI |
 |---|---|
@@ -42,9 +42,15 @@ While a custom IR is loading, a new Program Change queues the latest selected
 preset and cancels obsolete upload work at a safe boundary. Changed IRs still
 take time to load, and preset changes include a silent gap with no tail spillover.
 
-For navigation buttons, use **PC 100** for the previous stored preset,
-or **PC 101** for the next one, on channel 1. Navigation skips empty positions
-and wraps at the end. Send one Program Change per press; no release message is needed.
+For navigation buttons, use **PC 100** for the previous preset position,
+or **PC 101** for the next one, on channel 1. Navigation stops at empty positions too
+(an empty position is an empty chain) and wraps at the end. Send one Program Change per press; no release message is needed.
+
+For a relative encoder, send **CC 113** on channel 1 with **1** for Next
+or **127** for Previous (one step in 7-bit two's complement). All other values,
+including a button release of 0, are ignored. A second message in the same
+direction within 40 ms counts as the same detent, for encoders that send two
+messages per click.
 
 ## Switch an effect on or off
 
@@ -190,13 +196,37 @@ Choose **CC**, channel **1**:
 | Footswitch tap tempo | **109** | **0** OFF / **127** ON |
 | Tap note 1/4 / dotted 1/8 / 1/8 | **110** | **0** / **1** / **2** |
 | Footswitch tap target | **111** | **0** SELECTED / **127** GLOBAL |
+| Relative preset step | **113** | **1** Next / **127** Previous |
+| Setlist: previous part / next part | **114** / **115** | **127** once per press |
+| Setlist: previous song / next song | **116** / **117** | **127** once per press |
+| Setlist: go to a song | **118** | **1–64**, its place in the setlist |
 | Utility CC range | **100–127** | Assigned actions as listed above |
-| Unassigned utilities | **112–127** | Ignored |
+| Unassigned utilities | **112**, **119–127** | Ignored |
 
 Set tuner toggle buttons to alternate **127 / 0**.
 Set tap tempo buttons to send **127 on press** and nothing, or **0**, on
 release. Preset-navigation buttons send **PC 100** or **PC 101** once per press,
 with no release message.
+
+## Setlist: songs and parts
+
+CC 114 to 118 on channel 1 move through the setlist stored on the pedal:
+
+- **CC 114 / 115** go to the previous / next part. After a song's last part, GLOBAL
+  SETTINGS → DISPLAY → **LOOP** decides, as for the footswitch: the same song again
+  (SONG) or the next song (SETLIST).
+- **CC 116 / 117** start the previous / next song at its first part. They go round the
+  ends of the setlist.
+- **CC 118** goes straight to a song: value **6** starts the sixth song of the setlist.
+
+Send **127** once per press for CC 114 to 117; values under 64, a button release of 0
+too, are ignored. CC 118 ignores 0 and numbers past the end of the setlist.
+
+The part loads at once, with no confirmation, and the pedal shows the song card, also
+when LIST is PRESETS. A preset command (PC, CC 113) goes back to the chain and leaves
+the place in the setlist as it was, so one pair of footswitches can step through presets
+and another through songs. The first step after power-on starts the first song, unless
+one already plays. Without a setlist these commands do nothing.
 
 ## Assign an expression pedal
 
@@ -205,8 +235,8 @@ and **CC 103** (zero-based parameter index), then send **CC 101** from the pedal
 CC 101 always scales 0–127 across the target's full range, including controls
 that use raw values through their direct CCs. The target remains until
 reassigned or restarted and follows chain position across patch changes.
-Until a target is assigned, expression controls input volume while no WAH
-with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
+Until a target is assigned, expression controls input volume while no WAH or
+WHAMMY with EXP ON is switched on. See [Expression pedal as input volume](#expression-pedal-as-input-volume).
 
 Example: sweep **DELAY MIX in block 1**: send **CC 102 = 0**, **CC 103 = 2**,
 then configure the expression pedal for **CC 101**, heel **0**, toe **127**.
@@ -233,10 +263,10 @@ when you swell down. Like the WAH, each new pedal value is reached in a
 straight glide lasting about as long as the gap since the previous one (6 to
 40 ms), so a 128-step pedal swells smoothly instead of stepping. Until the pedal first moves after start-up the volume is full.
 
-While a **WAH** block with **EXP ON** is switched on, the pedal drives the
-WAH instead and the input volume returns to full. Switch the WAH off and the
+While a **WAH** or **WHAMMY** block with **EXP ON** is switched on, the pedal drives
+that block instead and the input volume returns to full. Switch the block off and the
 volume follows the pedal again from where it rests, so rock the pedal toward
-the toe before switching the WAH off if you want full volume straight away.
+the toe before switching it off if you want full volume straight away.
 Sending CC 102 or CC 103 (above) replaces the input volume with that target
 until restart. CC 100 is a separate overall output volume.
 
@@ -248,12 +278,15 @@ is in, while that WAH is switched on. Each new pedal value is reached in a strai
 long as the gap since the previous one (5 to 40 ms), so a pedal that sends
 128 steps sweeps smoothly instead of stepping. A pedal flickering between two
 neighbouring values at rest is ignored. While a WAH with EXP ON is switched
-on, CC 101 goes only to it, not to the input volume or the CC 102/81 target. A
+on, CC 101 goes only to it, not to the input volume or the CC 102/103 target. A
 switched-off WAH keeps tracking the pedal, so it starts where your foot is
 when you switch it on. Until the pedal first moves after start-up,
 and with **EXP OFF**, the WAH stays where its **PEDAL** control is set (a fixed
 "cocked" wah). The pedal's position is not stored in presets, and moving the
 pedal does not change the PEDAL control.
+
+**WHAMMY** with **EXP ON** (the default) follows the same pedal on **CC 101** in the
+same way: heel is no shift, toe is the full INTERVAL.
 
 The pedal position (and the input volume) travels on its own light command to the audio processor,
 not as a parameter write, so sweeping it costs almost nothing even on a full
@@ -283,7 +316,7 @@ dotted eighth or an eighth). Modulation RATE/SPEED controls in Hz (for example
 TREM, H-TREM, VIBE, WARM, PHASE) run one cycle per that note. Each control is
 clamped to its supported range; a BBD delay cannot exceed its 300 ms maximum.
 The REVERSE reverb's TIME also follows the tap, halved until it fits its
-100–700 ms so it stays on the beat.
+100–650 ms so it stays on the beat.
 Reverb decay, vibrato rise, envelope release and the ring modulator frequency
 are not tempo targets.
 
@@ -344,8 +377,8 @@ controller's switches; save the resulting state as a normal preset if needed.
 
 ## Preset recall, busy operations and saving
 
-Program Change ignores empty preset positions. Preset up/down skips them and
-wraps around stored positions. Recall uses one latest-request mailbox: if several recalls arrive
+Program Change ignores empty preset positions. Preset up/down stops at them, with an
+empty chain, and wraps from 60 to 01. Recall uses one latest-request mailbox: if several recalls arrive
 while busy, the newest replaces the queued request. A queued recall waits for
 the tuner to close and current storage/asset/editor work to finish. A manual
 MIDI/website recall leaves the song card (LIST: SETLIST) for the chain to avoid automatic song-part recall.
@@ -459,10 +492,18 @@ nothing for them.
 ### Footswitch light colours
 
 Also on channel 16, **CC 40 = LED ON colour** (0 to 10) and **CC 41 = LED OFF
-colour** (0 to 4), in the order of GLOBAL SETTINGS → DISPLAY → LED ON / LED OFF
+colour** (0 to 4), in the order of GLOBAL SETTINGS → FOOTSWITCH → LED ON / LED OFF
 (0 is MINT and DIM RED; the defaults are EFFECT, 10, and DARK, 1). The footswitch shows the colour at once;
 Frost saves it with the global settings 1.5 s after the last change. The website's
 Controller page uses them for its colour picker.
+
+### Instrument (GTR / BASS)
+
+Also on channel 16, **CC 45 = GLOBAL SETTINGS → AUDIO → INSTRUMENT**: **0–63** GTR
+and **64–127** BASS, the INSTR that an effect starts with when it is added to a block.
+Effects already in the chain or in presets keep their own INSTR. It is saved with
+the global settings 1.5 s after the last change. The website sets it from the
+INPUT end of the signal chain.
 
 ### The website's looper on the pedal
 
@@ -478,7 +519,7 @@ track and the section. Without a CC 42 for 2.5 s the pedal goes back to normal.
 
 Only documented commands have a performance function. Notes, pitch bend and
 active sensing are ignored. All CC numbers use Frost's custom mapping;
-CC 112–127 are ignored. Rapid parameter changes are combined
+CC 112 and 114–127 are ignored. Rapid parameter changes are combined
 into the latest desired value; the DSP may not apply every intermediate message.
 A parameter that the addressed block does not have is ignored.
 
@@ -530,11 +571,13 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 |---|---|
 | DIGI | **0 E.LEVEL** (0–100); **1 F.BACK** (0–100); **2 TIME** (13–800 ms); **3 HOLD** (OFF / ON); **4 FOOT** (BYPASS / HOLD); **5 TAIL** (OFF / ON) |
 | BBD | **0 RATE** (20–300 ms); **1 ECHO** (0–100); **2 INTENS** (0–100); **3 TAIL** (OFF / ON) |
-| DELAY | **0 TIME** (1–500 ms); **1 REPEAT** (0–100); **2 MIX** (0–100) |
+| DELAY | **0 TIME** (1–459 ms); **1 REPEAT** (0–100); **2 MIX** (0–100) |
 | TAPE | **0 TIME** (20–800 ms); **1 REPEAT** (0–100); **2 MIX** (0–100); **3 WOW** (0–100); **4 AGE** (0–100); **5 DRIVE** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (HQ / STD) |
 | PING | **0 TIME** (20–400 ms); **1 F.BACK** (0–100); **2 E.LEVEL** (0–100); **3 WIDTH** (0–100); **4 TAIL** (OFF / ON) |
-| DUALECHO | **0 TIME A** (20–1000 ms); **1 TIME B** (20–1000 ms); **2 FBACK A** (0–100); **3 FBACK B** (0–100); **4 TONE** (0–100); **5 MIX** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
+| DUALECHO | **0 TIME A** (20–915 ms); **1 TIME B** (20–915 ms); **2 FBACK A** (0–100); **3 FBACK B** (0–100); **4 TONE** (0–100); **5 MIX** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
 | PITCHDLY | **0 TIME** (0–100); **1 REGEN** (0–100); **2 FREQ** (0–100); **3 RESO** (0–100); **4 PITCH** (0–100); **5 MIX** (0–100) |
+| ANTDLY | **0 TIME** (40–150 ms); **1 LEVEL** (0–100); **2 REPEAT** (0–100); **3 TONE** (0–100) |
+| GRAIN | **0 TIME** (20–918 ms); **1 SIZE** (20–200 ms); **2 DENSITY** (1 / 2 / 3); **3 PITCH** (0.5X / 1X / 2X / RND OCT); **4 REVERSE** (0–100); **5 SPRAY** (0–100); **6 FEEDBACK** (0–100); **7 QUALITY** (ECO / HQ); **8 MIX** (0–100) |
 
 ### Reverb
 
@@ -544,7 +587,8 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | SPRING | **0 DWELL** (0–100); **1 MIX** (0–100); **2 TONE** (0–100); **3 TAIL** (OFF / ON) |
 | REVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 MIX** (0–100); **3 QUALITY** (STD / HQ) |
 | FREEZE | **0 HOLD** (OFF / ON); **1 RISE** (0–100); **2 FALL** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 STACK** (OFF / ON) |
-| REVERSE | **0 TIME** (100–700 ms); **1 SHAPE** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 QUALITY** (STD / HQ) |
+| PAD | **0 HOLD** (OFF / ON); **1 RISE** (0–100); **2 FALL** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 STACK** (OFF / ON); **7 AUTO** (OFF / ON); **8 SWEEP** (0–100); **9 SPEED** (0–100) |
+| REVERSE | **0 TIME** (100–650 ms); **1 SHAPE** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 QUALITY** (STD / HQ) |
 | LOFI | **0 DECAY** (0–100); **1 WEAR** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 SIZE** (0–100); **5 TAIL** (OFF / ON); **6 QUALITY** (STD / HQ) |
 | VERBITY2 | **0 SIZE** (0–100); **1 DECAY** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 TAIL** (OFF / ON); **5 QUALITY** (HQ / STD) |
 | DUCKVERB | **0 DECAY** (0–100); **1 TONE** (0–100); **2 DUCK** (0–100); **3 RELEASE** (0–100); **4 MIX** (0–100); **5 TAIL** (OFF / ON) |
@@ -556,7 +600,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
 | PHASE | **0 SPEED** (0.1–10 hz); **1 VOICE** (SCRIPT / BLOCK); **2 INSTR** (GTR / BASS) |
-| WARM | **0 RATE** (0.1–8 hz); **1 DEPTH** (0–100); **2 MIX** (0–100, 50 = the classic blend) |
+| WARM | **0 RATE** (0.1–8 hz); **1 DEPTH** (0–100); **2 MIX** (0–100, 50 = the classic blend); **3 INSTR** (GTR / BASS) |
 | DOUBLER | **0 TIGHT** (0–100); **1 DETUNE** (0–100); **2 MIX** (0–100); **3 WIDTH** (0–100) |
 | SLICER | **0 PATTERN** (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER); **1 RATE** (0.5–5 hz); **2 DEPTH** (0–100); **3 SHAPE** (0–100); **4 WIDTH** (0–100) |
 | LADY | **0 RATE** (0.02–2 hz); **1 RANGE** (0–100); **2 COLOR** (0–100); **3 MATRIX** (OFF / ON); **4 INSTR** (GTR / BASS) |
@@ -567,7 +611,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | H-TREM | **0 RATE** (0.3–12 hz); **1 DEPTH** (0–100); **2 LEVEL** (0–100) |
 | ROTARY | **0 SPEED** (SLOW / FAST); **1 DEPTH** (0–100); **2 BALANCE** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS) |
 | RING | **0 FREQ** (20–2000 hz); **1 MIX** (0–100) |
-| CHORUS | **0 RATE** (0.05–5 hz); **1 DEPTH** (0–100); **2 MIX** (0–100) |
+| CHORUS | **0 RATE** (0.05–5 hz); **1 DEPTH** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 | FLANGE | **0 RATE** (0.05–5 hz); **1 DEPTH** (0–100); **2 RESO** (-100–100) |
 | ENVWAH | **0 SENS** (0–100); **1 MANUAL** (0–100); **2 DECAY** (10–1000 ms); **3 MODE** (UP / DOWN / SHARP / HUMAN / TEMPO); **4 VOWEL 1** (A / E / I / O / U); **5 VOWEL 2** (A / E / I / O / U); **6 RATE** (0.25–5 hz); **7 MIX** (0–100); **8 INSTR** (GTR / BASS) |
 | BASSWAH | **0 SENS** (0–100); **1 FREQ** (80–600 hz); **2 RES** (0–100); **3 DECAY** (40–600 ms); **4 BLEND** (0–100) |
@@ -580,7 +624,8 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | RICOCHET | **0 PITCH** (-2 OCT / -1 OCT / -5TH / +1 OCT / +2 OCT); **1 RISE** (20–1500 ms); **2 FALL** (20–1500 ms); **3 MIX** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
 | FILTRAMP | **0 SWEEP** (0–100); **1 RES** (0–100); **2 SPEED** (25–1200 ms); **3 MODE** (WAH / LOWPASS / HIGHPASS); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 INSTR** (GTR / BASS) |
 | FORMANT | **0 VOWEL** (0–100: A 0, E 25, I 50, O 75, U 100); **1 TARGET** (0–100); **2 GLIDE** (10–2000 ms); **3 RES** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT); **6 SHIFT** (-12–12 semitones); **7 MODE** (MORPH / ENGAGE / TOUCH); **8 MIX** (0–100); **9 LEVEL** (0–100) |
-| HAVOC | **0 TIME** (20–90 ms); **1 CHAOS** (0–100); **2 TONE** (0–100); **3 TAIL** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
+| STEPS | **0 STEPS** (4 / 8 / 16); **1 PATTERN** (RAMP UP / RAMP DN / TRIANGLE / OCTAVES / PULSE / ARP / STAIRS / TECHNO / FUNK / GALLOP / RANDOM / RND LOOP); **2 RATE** (0.50–5.00 Hz, beats a second); **3 FREQ** (0–100); **4 DEPTH** (0–100); **5 RESO** (0–100); **6 GLIDE** (0–100); **7 TYPE** (LOWPASS / BANDPASS); **8 MIX** (0–100) |
+| HAVOC | **0 TIME** (20–85 ms); **1 CHAOS** (0–100); **2 TONE** (0–100); **3 TAIL** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
 | ENSEMBLE | **0 SPEED** (0–100); **1 DEPTH** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 | FLUTTER | **0 FLUTTER** (0–100); **1 SPEED** (0–100); **2 MIX** (0–100); **3 INSTR** (GTR / BASS) |
 
@@ -591,6 +636,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | SQUASH | **0 OUTPUT** (0–100); **1 SENS** (0–100); **2 INSTR** (GTR / BASS) |
 | BLEND | **0 SUSTAIN** (0–100); **1 LEVEL** (0–100); **2 BLEND** (0–100); **3 TONE** (0–100); **4 PICKUP** (SINGLE / HUMBKR / BASS) |
 | EQ-9 | **0 62.5** (-15–15 dB); **1 125** (-15–15 dB); **2 250** (-15–15 dB); **3 500** (-15–15 dB); **4 1K** (-15–15 dB); **5 2K** (-15–15 dB); **6 4K** (-15–15 dB); **7 8K** (-15–15 dB); **8 16K** (-15–15 dB); **9 LEVEL** (-15–15 dB) |
+| BASSEQ | **0 50** (-15–15 dB); **1 120** (-15–15 dB); **2 400** (-15–15 dB); **3 500** (-15–15 dB); **4 800** (-15–15 dB); **5 4.5K** (-15–15 dB); **6 10K** (-15–15 dB); **7 LEVEL** (-15–15 dB) |
 | CALIEQ | **0 80** (-12–12 dB); **1 240** (-12–12 dB); **2 750** (-12–12 dB); **3 2.2K** (-12–12 dB); **4 6.6K** (-12–12 dB); **5 LEVEL** (-12–12 dB); **6 INSTR** (GTR / BASS) |
 | NOISE | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 MODE** (REDUCE / MUTE) |
 | NOISEX | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 DAMP** (0–100); **3 MODE** (REDUCE / GATE / MUTE) |
@@ -631,7 +677,10 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | BROWN | **0 GAIN** (0–100); **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100); **4 PRESENCE** (0–100); **5 MASTER** (0–100); **6 LEVEL** (0–100) |
 | SL-100 | **0 MODE** (CLEAN / CLEAN BRT / CRUNCH / CRUNCH BRT / LEAD); **1 GAIN** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 PRESENCE** (0–100); **6 MASTER** (0–100); **7 LEVEL** (0–100) |
 | BASSAMP | **0 DRIVE** (0–100); **1 BLEND** (0–100); **2 BASS** (0–100); **3 MID** (0–100); **4 TREBLE** (0–100); **5 LEVEL** (0–100) |
-| NAM | **0 MODEL** (0–63); **1 GAIN** (-12–12 dB); **2 LEVEL** (0–100); **3 BASS**, **4 MIDDLE**, **5 TREBLE** (-12–12 dB each); **6 QUALITY** (0 ENHANCED, 1 STANDARD) |
+| NAM | **0 MODEL** (0–30); **1 GAIN** (-12–12 dB); **2 LEVEL** (0–100); **3 BASS** (-12–12 dB); **4 MIDDLE** (-12–12 dB); **5 TREBLE** (-12–12 dB); **6 CAB VOL** (0–100); **7 LOW CUT** (0–400 hz); **8 HIGH CUT** (1000–20000 hz) |
+
+NAM's CAB VOL, LOW CUT and HIGH CUT act only in a full preset of an earlier 48 kHz
+build whose NAM still has a cab of its own. Otherwise use the IR block's controls.
 
 ### Pitch
 
@@ -643,6 +692,9 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | BASS | **0 SUB** (0–100); **1 DRY** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
 | FREQOUT | **0 GAIN** (0–100); **1 ONSET** (0–100); **2 TYPE** (SUB / 1ST / 2ND / 3RD / 5TH / NAT LO / NAT HI); **3 DRY** (ON / OFF) |
 | NASTY | **0 INTERVAL** (-12–12); **1 BEND** (-100–100); **2 GRIND** (0–100); **3 FEEDBACK** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+| SYNTH | **0 WAVE** (SQR / SAW / PULSE / SINE / TRI); **1 OCTAVE** (-2 / -1 / 0 / +1); **2 CUTOFF** (0–100); **3 RESO** (0–100); **4 ENV** (0–100); **5 DECAY** (0–100); **6 GLIDE** (0–100); **7 MIX** (0–100); **8 LEVEL** (0–100) |
+| WHAMMY | **0 INTERVAL** (OCT DN / 5TH DN / 4TH UP / 5TH UP / OCT UP / 2OCT UP / DIVE); **1 PEDAL** (0–100); **2 EXP** (OFF / ON); **3 MODE** (WHAMMY / DETUNE); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+| HARMNY | **0 KEY** (C / C# / D / D# / E / F / F# / G / G# / A / A# / B); **1 SCALE** (MAJ / MIN / DORIAN / MIXO / PENTA); **2 VOICE** (3RD UP / 5TH UP / 6TH UP / OCT UP / 3RD DN / OCT DN); **3 TRACK** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
 
 ## Raw MIDI examples (advanced)
 

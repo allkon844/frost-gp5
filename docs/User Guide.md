@@ -4,13 +4,13 @@
 
 Website: [Frost GP-5 Studio](https://freelender.github.io/frost-gp5/)
 
-Frost provides a nine-slot signal chain, amp heads, converted capture models,
+Frost provides a nine-slot signal chain, amp heads, native NAM captures,
 cabinet IRs, editable presets, a tuner, and songs/setlist navigation. Once your
 sounds and setlist are saved, the pedal works without the website connected.
 
 The release firmware includes **USB audio and Bluetooth MIDI** alongside all
 effect, preset and IR changes; see the [build guide](Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 44.1 kHz and BLE MIDI control.
+It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
 Short device checks cover USB recording/playback and BLE MIDI reception.
 USB audio/BLE remains experimental; long-session stability and heavy-chain load
 still need qualification. Bluetooth phone-audio streaming is not implemented.
@@ -32,7 +32,7 @@ browser tabs using the device.
 ### USB audio and BLE MIDI
 
 Frost enumerates as **GP-5 Open FW** for USB audio and MIDI. Select
-44,100 Hz / 16-bit stereo in the computer's recording/playback application.
+48,000 Hz / 16-bit stereo in the computer's recording/playback application.
 The recording contains Frost's finished stereo effects output, before the
 listening volume. Computer playback is mixed into the pedal outputs after
 the effects; it does not feed back into the recording. Leave headroom in
@@ -65,7 +65,7 @@ USB playback stream, the pedal's direct sound remains audible.
 
 Windows DAW/backend compatibility is still under test. WASAPI Exclusive
 failures have been reported, and DirectSound can add substantial monitoring
-latency. Selecting 44,100 Hz alone does not establish low-latency operation;
+latency. Selecting 48,000 Hz alone does not establish low-latency operation;
 verify the full input/VST/output path in your own DAW.
 
 The source utility `tools/probe_media.py --stage STAGE --direct off` (or
@@ -79,9 +79,9 @@ edit. It does not save the override.
 | PARA turn | Select a block, menu row, preset or song, depending on the screen |
 | PARA short press | Open the selection or enter/leave a value edit |
 | PARA hold on a home screen | Open Global settings |
-| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode, or swap two presets in A/B mode), advance a preset, or advance a setlist part, depending on the home screen. The block switches when you lift your foot |
+| Footswitch tap on a home screen | Bypass the selected block (or toggle assigned effects in CTL mode, or swap two presets in A/B mode), advance a preset, or go to the next part of the song (or start the song picked with PARA), depending on the home screen. The block switches when you lift your foot |
 | Footswitch tap in a menu | Go back one level (same as **BACK**) |
-| Footswitch hold on a home screen | DISPLAY → **HOLD** chooses: **TUNER** (default) opens the tuner; **BACK** goes one step back in the LIST: the previous preset, or the previous song part when LIST is SETLIST. The same on the chain, Stomp and the LIST screen. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
+| Footswitch hold on a home screen | FOOTSWITCH → **HOLD** chooses: **TUNER** (default) opens the tuner; **BACK** goes one step back in the LIST: the previous preset, or the previous song part when LIST is SETLIST; **SONG** starts the next song of the setlist (with LIST on PRESETS it opens the tuner). The same on the chain, Stomp and the LIST screen. With TAP TEMPO → TAP TEMPO ON, on a tempo effect (Chain or Stomp view): a tap sets the tempo and a hold switches the effect on/off |
 
 In parameter menus, turn to select a row, press to edit it, turn to change its
 value, then press again to leave the value edit. Use **BACK** or tap the
@@ -100,7 +100,7 @@ Some effects have their own momentary footswitch behavior on home screens.
 
 ### Control several effects with CTL
 
-In GLOBAL SETTINGS → DISPLAY → **FOOTSW**, choose **BLOCK** (default),
+In GLOBAL SETTINGS → FOOTSWITCH → **FOOTSW**, choose **BLOCK** (default),
 **CTL** or **A/B** (next section). BLOCK keeps the usual selected-block footswitch behavior. CTL lets a
 footswitch tap on the chain toggle several effects in the current preset; on
 STOMP the footswitch always switches the selected block.
@@ -129,10 +129,10 @@ the current one, and the next tap brings the current one back: for example a
 clean and a lead sound. It does not matter how you loaded them (PARA, MIDI or
 the website): the pair is always the last two, and the pedal remembers it when
 you switch it off. With no previous preset yet, the first tap goes to the next
-stored preset. The footswitch light shows which side you are on: the LED ON
+stored preset. Empty slots you pass on the way do not count. The footswitch light shows which side you are on: the LED ON
 colour on the lower-numbered preset of the pair (A), the LED OFF colour on the
 other one (B). As with any preset change, knob changes you did not save are
-lost. A hold keeps its DISPLAY → HOLD function.
+lost. A hold keeps its FOOTSWITCH → HOLD function.
 
 ### Tap tempo with the footswitch
 
@@ -174,10 +174,10 @@ works as usual. A MIDI controller can also tap the global tempo; see
 [Tap tempo and MIDI Clock](MIDI%20Command.md#tap-tempo-and-midi-clock).
 
 While a tempo effect is on, the footswitch light flashes **yellow** on the
-beat: on its usual DISPLAY → LED ON colour, or on blue while the TAP TEMPO
+beat: on its usual FOOTSWITCH → LED ON colour, or on blue while the TAP TEMPO
 screen is open. An effect that is off keeps its LED OFF colour. GLOBAL SETTINGS → TAP TEMPO → **TEMPO LIGHT**
 turns the flashing off. On any other effect the footswitch works as usual (a
-press switches it, a hold opens the tuner or goes back, as DISPLAY → HOLD sets);
+press switches it, a hold opens the tuner or goes back, as FOOTSWITCH → HOLD sets);
 select a non-tempo block first to use the hold.
 DIGI with FOOT=HOLD, WARBLE with MODE=UNLATCH and FREEZE with FOOT=LATCH or
 MOMENT (and the momentary effects) keep their own footswitch behavior.
@@ -198,7 +198,7 @@ shows the current preset or the current song. For all the screens, refer to [Ped
 | CHAIN | Select a block | Open the block menu | Switch the selected block (or the CTL group) |
 | STOMP | Select a block, shown large | Open the block menu | Switch the selected block |
 | LIST: PRESETS | Go back to the blocks | Open the preset list | Load the next preset |
-| LIST: SETLIST | Go back to the blocks | Go to the next song | Go to the next part |
+| LIST: SETLIST | Pick a song; the sound stays | Start the picked song; with none picked, go to the blocks | Start the picked song; with none picked, go to the next part |
 
 To open the LIST screen, turn PARA back from block 1, or forward from the last block.
 
@@ -232,7 +232,7 @@ preset or switching off discards unsaved edits. The selector above the chain
 shows the current preset; its arrows load the previous/next saved preset,
 and clicking its name opens preset search.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset 01 GLASSY CLEAN, a nine-block chain with three empty blocks, and the NAM block selected with MODEL 01 CLEAN CAPTURE" width="760"><br><sub>Website Editor (simulated pedal with made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor with preset 01 GLASSY CLEAN, a six-effect chain, and the NAM block selected with 01 CLEAN CAPTURE" width="760"><br><sub>Website Editor (simulated pedal with made-up names)</sub></p>
 
 There are nine slots, but processing capacity depends on the effects chosen.
 An amp with several lighter effects fits; nine heavy effects together do not,
@@ -241,8 +241,7 @@ at once (see [Two amps with SPLIT](#two-amps-with-split)). A chain over the limi
 select a lighter preset.
 
 Effects also share a fixed amount of effect memory on the audio processor.
-Most chains fit, but several of the largest effects together (NAM capture,
-OBSESS, OCTAVE, an amp head, ENVWAH, MOUSE) may not. The pedal then refuses the change
+Most chains fit, but several of the largest effects together (OBSESS, OCTAVE, an amp head, ENVWAH, MOUSE) may not. The pedal then refuses the change
 and shows **CHAIN TOO BIG**: the previous chain keeps playing, and a preset
 that does not fit is not loaded. Replace one of the larger effects.
 
@@ -250,15 +249,15 @@ The pedal also estimates the processing load of a chain before it plays, from
 costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
-knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 43% on its own), NAM
-capture (about 28% at ENHANCED), the UK-800, CALI and BROWN heads (about 29%) and the
-reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 15%). SPACE depends on its MODE: ROOM and HALL
-about 15%, PLATE 19% and MOD 25%. Changing SPACE to a costlier
-MODE on a full chain is refused with DSP LIMIT and the old mode keeps
-playing. NAM's QUALITY and REVERB's QUALITY work the same way: STANDARD
-costs about 15%, REVERB STD (the default) about 24% against HQ's 40%,
-REVERSE STD (the default) about 6% against HQ's 12%, TAPE HQ (the default) about 10% against
-STD's 7%, and switching back to the costlier setting on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
+knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are
+REVERB (about 23% in STD, the default, or 38% in HQ), OCTAVE (about 38%), WHAMMY and HARMNY (see below),
+the UK-800, CALI and BROWN heads (about 28%).
+Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 17%, PLATE 19%, MOD 23%),
+WHAMMY by INTERVAL (OCT UP, the default, about 36%, 2OCT UP 47%, the others 23 to 27%), HARMNY by VOICE (3RD UP, the
+default, about 37%, 5TH UP 42%, 6TH UP and OCT UP 46 to 47%, the lower voices 34%) and others by QUALITY (REVERSE STD, the
+default, about 6% against HQ's 11%; TAPE HQ, the default, about 10% against STD's 7%). Changing such a setting to a
+costlier one on a full chain is refused with DSP LIMIT and the old setting keeps
+playing. Both refusals appear as a popup for about 2.5 seconds.
 
 ### Delay and reverb tails
 
@@ -277,6 +276,68 @@ empty.
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
 
+### A delay beside a reverb that uses the delay memory
+
+SHIMMER, FREEZE, REVERSE, LOFI, VERBITY2, DUCKVERB, CLEARCOAT, PAD and PITCHDLY use the
+delay memory, which holds one effect. One **DIGI, TAPE, BBD or PING** can still share
+the chain with one of them: the delay plays in the part of the memory the other
+effect leaves free, so its longest TIME depends on that effect:
+
+| Beside | Longest TIME (DIGI, TAPE) |
+|---|---|
+| DUCKVERB, HAVOC | about 750 ms |
+| LOFI, REVERSE in QUALITY STD | about 575 ms |
+| VERBITY2 / CLEARCOAT in QUALITY STD | about 555 / 480 ms |
+| SHIMMER in QUALITY STD | about 280 ms |
+| REVERSE in QUALITY HQ, PITCHDLY | about 235 ms |
+| FREEZE | about 185 ms |
+| PAD | about 210 ms |
+| SHIMMER in QUALITY HQ | about 150 ms |
+| CLEARCOAT / VERBITY2 in QUALITY HQ | about 39 / 65 ms |
+
+PING's longest TIME is half of these (its memory holds two hops), BBD
+keeps its full 300 ms beside DUCKVERB, LOFI, SHIMMER STD, REVERSE STD and the STD reverbs, and TAPE in QUALITY
+STD reaches twice the time. TIME keeps its full range and its stored value: when it
+is set past the room, the screen shows the longest time with MAX (for example
+152MAX) and the delay plays that; with the other effect removed it plays the stored
+time again. A tap tempo that does not fit is halved (a quarter becomes an eighth) so
+the echoes stay on the beat. Switching VERBITY2, CLEARCOAT, SHIMMER or REVERSE between STD and HQ
+changes the room and restarts the delay empty, and the effect itself starts empty when a
+delay joins or leaves it. With REVERB, SPACE or SPRING in the chain ANT DELAY cannot join such a pair,
+and two delays still do not share the memory. A block the pedal refuses for this
+shows **MEMORY IN USE** with the block in the way (SHARES WITH SHIMMER).
+
+**DUCKVERB** can also move to the reverb memory. When no REVERB, SPACE or SPRING is in
+the chain, a DUCKVERB beside another effect that uses the delay memory plays from the
+reverb memory instead, with the same sound, so it fits beside DELAY, SHIMMER, FREEZE,
+LOFI, VERBITY2, CLEARCOAT and the others, and beside a pair such as SHIMMER and DIGI.
+It starts empty (about 12 ms of dry) when it moves. With DIGI, TAPE, BBD or PING alone it
+stays in the delay memory as before. Adding REVERB, SPACE or SPRING to such a chain is
+refused with MEMORY IN USE (SHARES WITH DUCKVERB), because DUCKVERB needs that memory.
+
+**ANT DELAY and HAVOC** can use the reverb memory the same way. When no REVERB, SPACE or
+SPRING is in the chain, ANT DELAY plays from the reverb memory beside any effect that uses
+the delay memory, or beside a pair such as SHIMMER and DIGI, with the same sound. HAVOC
+does too, so HAVOC (the modulation) fits beside a delay and a reverb that share the delay
+memory. With REVERB, SPACE or SPRING in the chain, HAVOC stays in the delay memory: at its
+end beside FREEZE, PITCHDLY, PAD, REVERSE, LOFI or DUCKVERB, or at its start beside DIGI,
+TAPE, BBD or PING (their longest TIME is then about 750 ms) or ANT DELAY. PAD leaves the
+end of the delay memory free, so ANT DELAY fits after it, and a DIGI, TAPE, BBD or PING
+plays after it as after FREEZE. Adding REVERB, SPACE or SPRING to a chain where ANT DELAY
+or HAVOC plays from the reverb memory is refused with MEMORY IN USE, naming that block.
+
+**PITCHDLY and LOFI** can play together. With no REVERB, SPACE or SPRING and no other
+effect that uses the delay memory in the chain, one PITCHDLY and one LOFI share the delay
+memory and the reverb memory between them, each with the same sound as alone. Adding
+REVERB, SPACE or SPRING, or a third block that uses the delay memory, to such a chain is
+refused with MEMORY IN USE, naming PITCHDLY or LOFI.
+
+Only a delay and a reverb that share the memory load the larger code that lets
+them share it (BBD, TAPE, PING, CLEARCOAT, VERBITY2, SHIMMER and REVERSE have two sizes),
+and only a DUCKVERB on the reverb memory loads its larger code. Any other chain
+loads the smaller code these effects had before, so every chain that fitted the
+pedal's effect memory before still fits it.
+
 ### Shimmer
 
 **SHIMMER** (REVERB) is a shimmer reverb: a smooth, slowly moving plate whose
@@ -287,8 +348,10 @@ soft, glassy pad over the reverb.
 feeds more octave back into the reverb, so it climbs octave by octave while the
 plain reverb stays the body, with a soft halo of the octave on top), **MIX** the balance between
 the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
-soft), **SIZE** the size of the room. It uses the delay memory, so it cannot
-share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs about 1.5 times
+soft), **SIZE** the size of the room. It uses the delay memory: DELAY cannot
+share a chain with it, and DIGI, TAPE, BBD or PING can, with TIME up to about 280 ms (150 ms in QUALITY HQ)
+(see A delay beside a reverb that uses the delay memory; ANT DELAY, a short
+slapback, fits beside it too); it costs about 1.5 times
 TAPE's DSP. It starts about 23 ms after you switch it on (it clears its memory first). The octave
 runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how high).
 With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
@@ -330,15 +393,34 @@ the CHAIN or STOMP screen:
 
 | FOOT | Footswitch |
 |---|---|
-| BYPASS | The usual tap: switches FREEZE on and off (a hold opens the tuner or goes back, as DISPLAY → HOLD sets) |
+| BYPASS | The usual tap: switches FREEZE on and off (a hold opens the tuner or goes back, as FOOTSWITCH → HOLD sets) |
 | LATCH (default) | A press sets HOLD to ON, the next press sets it to OFF, however long you hold it. The footswitch does not open the tuner or go back |
 | MOMENT | HOLD is ON while you keep the footswitch down and OFF when you let go (the hold does nothing else) |
 
 With LATCH or MOMENT, freezing a FREEZE that is switched off also switches it
 on, and the footswitch light is on while the pad is held. CTL mode (GLOBAL
-SETTINGS → DISPLAY → FOOTSWITCH = CTL) takes priority on the CHAIN screen.
-FREEZE uses the delay memory, so it cannot share a chain with a delay or
-SHIMMER.
+SETTINGS → FOOTSWITCH → FOOTSW = CTL) takes priority on the CHAIN screen.
+FREEZE uses the delay memory, so it cannot share a chain with SHIMMER or
+DELAY; DIGI, TAPE, BBD or PING can share it, with TIME up to about 200 ms.
+
+### Synth pad
+
+**PAD** (REVERB, SYNTH PAD) is FREEZE's pad with two more ideas, for synth
+pad sounds. It has the same HOLD, RISE, FALL, TONE, LEVEL, FOOT and STACK
+controls as FREEZE, and runs at half rate (22 kHz), so it costs less and its
+pad is a little darker.
+
+- **AUTO** ON (the default) makes a new pad from every note you pick: a tenth
+  of a second after the attack the pad changes to the new note, with a
+  crossfade from the last one. Play slow single notes or chords and the pad
+  follows you, with no footswitch. Set **HOLD** to ON to keep the pad that is
+  sounding while you play something else over it.
+- **SWEEP** moves a resonant filter over the pad, from 3 kHz down to five
+  octaves lower at 100, and **SPEED** sets how fast (0.05 to 5 Hz). SWEEP 0 is
+  no filter.
+
+PAD uses the delay memory too, so it cannot share a chain with a delay,
+SHIMMER or FREEZE.
 
 ### Momentary effects: stutter, tape stop and glitch
 
@@ -410,14 +492,14 @@ low; raise LEVEL or lower MIX. It needs no delay or modulation memory.
 
 **REVERSE** (REVERB) is a reverse reverb, the dream-pop and shoegaze sound:
 each note comes back as a wash that swells up and then stops dead, instead of
-fading away. **TIME** is how long the swell lasts (100 to 700 ms). **SHAPE**
+fading away. **TIME** is how long the swell lasts (100 to 650 ms). **SHAPE**
 sets how it grows: at 100 it starts almost silent and rises steeply to the
 end, a true reverse sound; at 0 it stays at one level and then cuts off (a
 gated reverb). **MIX** is the balance between the guitar and the wash (100 =
 wash only) and **TONE** how bright the wash is. Turning TIME while you play
 bends the wash rather than clicking. It has no feedback, so it never rings on
 past TIME. TIME follows tap tempo like a delay (footswitch, MIDI tap or MIDI Clock, the
-website's tempo): it takes one TAP NOTE, and a beat too slow for 700 ms is halved
+website's tempo): it takes one TAP NOTE, and a beat too slow for 650 ms is halved
 (at 60 BPM a quarter of 1,000 ms becomes an eighth, 500 ms), so the wash stays on the beat.
 Saved presets keep their TIME until you tap. **QUALITY** STD (the default) is a little darker and costs about
 60% of TAPE's DSP; HQ is denser and brighter and costs about 1.15 TAPE.
@@ -453,8 +535,8 @@ input's repeats into a dense, coloured tail. **SIZE** sets the room size,
 **DECAY** how long the tail rings, **TONE** how bright the tail stays (0 dark,
 100 bright) and **MIX** the dry/wet balance (100 = reverb only). With **TAIL**
 on, the tail rings out when you switch it off. **QUALITY** HQ (the default)
-runs the tank at 22,050 Hz; STD runs a lighter tank (three of the five
-groups) at 11,025 Hz with a darker top for about 35% of HQ's DSP (about 1.3
+runs the tank at 24,000 Hz; STD runs a lighter tank (three of the five
+groups) at 12,000 Hz with a darker top for about 35% of HQ's DSP (about 1.3
 TAPE; HQ costs about 3.8 TAPE). Switching QUALITY clears the tail (23 ms of dry guitar). With a
 STEREO output it spreads left and right while staying exactly mono when
 summed. It uses the delay memory, so it cannot share a chain with a delay,
@@ -487,8 +569,8 @@ groups cross-coupled by Householder matrices.
 (5 to 51 ms), the CLUBs (107 to 323 seats), THTR theatres (427 to 643) and
 HALLs (809, 984 and 1541 seats, up to 203 ms of delays). **MIX** is the dry/wet
 balance (0 dry, 100 reverb only). With **TAIL** on, the tail rings out when you
-switch it off. **QUALITY** STD (the default) runs the room at 22,050 Hz for
-about half the DSP (about 1.6 TAPE); HQ runs it at the full 44,100 Hz (about 3
+switch it off. **QUALITY** STD (the default) runs the room at 24,000 Hz for
+about half the DSP (about 1.6 TAPE); HQ runs it at the full 48,000 Hz (about 3
 TAPE). Changing SELECT or QUALITY fades the room out in about 1.5 ms and clears
 it (23 ms of dry guitar), then the new room starts. With a STEREO output it
 spreads left and right while staying exactly mono when summed. It uses the delay memory (so it cannot share a chain with a
@@ -617,9 +699,9 @@ and FBACK. With OUTPUT MODE **STEREO**, A comes out of the left only and B out
 of the right only (as with PING, put no amp, drive, cab, pitch or dynamics
 block after it, or it plays mono); in mono you hear both, each at half level.
 
-- Try TIME A 375 ms and TIME B 500 ms for a wide, rhythmic pair.
-- **QUALITY** STD (the default) is darker and reaches 1,000 ms; HQ is brighter
-  and stops at 500 ms (longer TIME settings play as 500 ms). Switching it
+- Try TIME A 375 ms and TIME B 500 ms (QUALITY STD) for a wide, rhythmic pair.
+- **QUALITY** STD (the default) is darker and reaches 915 ms; HQ is brighter
+  and stops at 457 ms (longer TIME settings play as 457 ms). Switching it
   empties both echoes.
 
 ### Auto panner
@@ -642,6 +724,17 @@ bounded. FREQ and RESO set a band-pass in the repeats (RESO 0 is wide, 100 is
 a narrow, vocal peak; FREQ swept by an expression pedal gives a filter-sweep
 echo). MIX 50 is the full dry signal plus the full echo. It uses the delay
 memory, so it takes the chain's one delay place.
+
+**ANTDLY** (ANT DELAY, DELAY) is a short slapback echo, the single quick
+repeat of a 1950s tape machine, light enough to share the delay memory with a
+reverb: it lives in the free end that SHIMMER, FREEZE, REVERSE, LOFI, DUCKVERB
+and PITCHDLY leave unused, so SHIMMER then ANT DELAY works in one chain.
+**TIME** runs from 40 to 150 ms (110 by default), **LEVEL** is the echo's level
+(the guitar always passes at full level), **REPEAT** 0 is one slap and higher
+values add a few fading repeats, **TONE** goes from a dark, tape-like repeat to a
+bright one. Only one ANT DELAY fits a chain, and it cannot share one with DIGI,
+BBD, DELAY, TAPE, PING, DUAL ECHO, TAPE STOP, HAVOC, VERBITY2 or CLEARCOAT,
+which need all the delay memory. It costs about half of TAPE's DSP.
 
 - It needs OUTPUT MODE **STEREO**; in mono only the level moves (PHASE 100
   is the one setting that still sounds like a tremolo there).
@@ -695,6 +788,102 @@ sixteenth notes of the bar sound and RATE is the tempo in beats a second:
 - The tempo follows the clock, but the bar starts when the effect loads: it does
   not lock to the first beat of a song.
 
+### Step filter
+
+**STEPS** (MODULATION, STEP FILTER) moves a resonant filter in steps, in time
+with the music. PATTERN picks the shape of the steps and RATE is the tempo in
+beats a second (2 HZ is 120 BPM), so
+[tap tempo](#tap-tempo-with-the-footswitch) and MIDI clock set it like SLICER.
+Each step is a sixteenth note.
+
+- **FREQ** is the cutoff of the lowest step (100 Hz to 4 kHz) and **DEPTH**
+  how far the highest step reaches above it (up to 5 octaves). **RESO** makes
+  the steps sing; **GLIDE** slides from one step to the next instead of jumping.
+- **STEPS** is the length of the pattern: 16, 8 or 4 sixteenths. A rhythm
+  pattern plays its first 8 or 4 steps; a contour (RAMP UP, RAMP DN, TRIANGLE,
+  STAIRS) keeps its whole shape in the shorter cycle.
+- **RANDOM** picks a new step at every sixteenth (sample and hold). **RND LOOP**
+  draws a random pattern once and repeats it; choose another pattern and come
+  back to draw a new one.
+- **TYPE** LOWPASS is the classic synth sweep; BANDPASS is thinner and vocal,
+  with about 4 dB of make-up so it stays as loud.
+- It needs no delay or modulation memory. As with SLICER, the bar starts when
+  the effect loads, not on the first beat of a song.
+
+### Mono synth
+
+**SYNTH** (PITCH, MONO SYNTH) turns single notes into a synth voice. It
+follows the note you play and drives an oscillator through a resonant filter;
+how hard you pick sets its volume and how far the filter opens.
+
+- **WAVE** SQR follows the string itself, with no delay (the sound of the
+  classic analog synth pedals). SAW and PULSE are smoother oscillators.
+  SINE and TRI are soft, round tones, like a flute or a whistle.
+- **OCTAVE** plays two or one octave down, the note itself, or an octave up.
+- **CUTOFF** is the filter when you play softly, **RESO** makes it sing, and
+  **ENV** is how far a hard pick opens it (up to 5 octaves). **DECAY** is how
+  long a note rings after the pick (20 ms to 2 s).
+- **GLIDE** slides from one note to the next (up to 300 ms).
+- **MIX** 100 is only the synth; **LEVEL** 50 is unity.
+- Play single notes, ideally on the neck pickup and before any drive: chords
+  and heavy distortion confuse the tracking. It needs no delay or modulation
+  memory.
+
+### Pedal pitch
+
+**WHAMMY** (PITCH, PEDAL PITCH) bends the pitch with a pedal. With the pedal
+at the heel the guitar is untouched; at the toe it is shifted by **INTERVAL**:
+an octave or a fifth down, a fourth, a fifth, an octave or two octaves up, or
+**DIVE** (two octaves down, for dive bombs).
+
+- With **EXP** ON, an expression pedal on MIDI CC 101 moves it, the same pedal
+  as WAH (see [MIDI commands](MIDI%20Command.md#expression-pedal-and-wah)).
+  Until a pedal moves, and with EXP OFF, the **PEDAL** knob sets the position:
+  PEDAL 100 is a fixed shift.
+- **MODE** DETUNE ignores INTERVAL and raises the guitar by up to 25 cents
+  (PEDAL); with **MIX** around 50 it thickens the sound like a doubler.
+- **MIX** 100 is only the shifted sound; **LEVEL** 50 is unity.
+- Single notes track best; two octaves up and DIVE are grainier than the
+  other intervals. It uses one of the three modulation memories, like DROP and
+  OCTAVE.
+
+### Harmonizer
+
+**HARMNY** (PITCH, HARMONIZER) adds a second voice to the single notes you
+play, and keeps it in the key of the song.
+
+- **KEY** and **SCALE** are the song's key and scale: major, minor, dorian,
+  mixolydian or major pentatonic.
+- **VOICE** is the harmony note: a third, fifth or sixth above, an octave up,
+  a third below or an octave down. In C major with 3RD UP, C plays with E, D
+  with F and E with G, so the harmony moves between major and minor thirds as
+  a real second guitar would. A note outside the scale takes the interval of
+  the scale note below it.
+- **TRACK** is how fast the harmony follows a new note: lower is smoother,
+  higher is tighter.
+- **MIX** 0 is the dry guitar, 50 guitar and harmony, 100 the harmony only;
+  **LEVEL** 50 is unity.
+- Play single notes: chords confuse the note tracking. It uses one of the
+  three modulation memories.
+
+### Granular delay
+
+**GRAIN** (DELAY, GRANULAR DELAY) plays back small pieces, grains, of what
+you played about **TIME** ago (20 to 918 ms; tap tempo sets it).
+
+- **SIZE** is the length of a grain (20 to 200 ms) and **DENSITY** how many
+  play at once (1 to 3).
+- **PITCH** plays each grain at half speed (an octave down), as played, at
+  double speed (an octave up), or picks one at random for each grain
+  (RND OCT). **REVERSE** is how many of them play backwards.
+- **SPRAY** scatters where the grains start; **FEEDBACK** records them back
+  in so they pile up into a cloud.
+- **QUALITY** ECO reaches 918 ms and costs about half; HQ is brighter but
+  reaches 0.5 s (TIME stops at 480 ms). Changing it starts the grains again.
+- It needs the delay memory, so it cannot share a chain with DELAY, TAPE,
+  FREEZE or the other delay-memory blocks. The first grains come TIME after
+  you start playing.
+
 ### Bass effects
 
 **BASSAMP** (AMP / CAPTURE) is a bass DI preamp: **BLEND** mixes the clean
@@ -713,6 +902,14 @@ resonant low-pass that opens with your attack. **SENS** is how far it opens,
 self-oscillates), **DECAY** how long it takes to close again and **BLEND**
 mixes the dry bass with the filter (100 = filter only).
 
+**BASSEQ** (DYNAMICS / EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
+bass with the bands of the Boss GEB-7: **50** and **120** Hz for the low end,
+**400**, **500** and **800** Hz for the mids, **4.5K** for the attack of
+fingers and pick and **10K** for the top. Each band is ±15 dB (0 = flat) and
+**LEVEL** is the output, ±15 dB, so it also works as a boost or a cut. The
+three mids are narrower than the other bands, so they stay apart. It needs no
+delay or modulation memory.
+
 ### Guitar pedals on bass (INSTR)
 
 Many guitar models have a last setting, **INSTR**, with two values. **GTR**
@@ -726,8 +923,8 @@ tune, and only the mids and highs are driven, filtered or modulated.
   OCTAVIA, CLEARDRV): the drive works above about 160 to 200 Hz and the clean
   lows are mixed back under it at the effect's LEVEL. The fuzzes and high-gain
   models also soften the fizz above about 5 kHz.
-- **Modulation** (PHASE, LADY, JET, VIBE, WARBLE, FOXY, ROTARY, ENSEMBLE,
-  FLUTTER): the sweep works above about 100 to 150 Hz, so the low notes keep
+- **Modulation** (PHASE, LADY, JET, VIBE, WARBLE, FOXY, ROTARY, CHORUS, WARM,
+  ENSEMBLE, FLUTTER): the sweep works above about 100 to 150 Hz, so the low notes keep
   their level and pitch. PHASE and VIBE also sweep an octave lower, into the
   bass's range. WARBLE and FLUTTER keep the lows at the vibrato's centre delay,
   and ROTARY keeps the lowest notes out of the drum's swirl.
@@ -740,13 +937,25 @@ tune, and only the mids and highs are driven, filtered or modulated.
 - **CALIEQ**: the five sliders move to a bass amp's bands, 50, 125, 400,
   1000 and 4000 Hz (the sliders keep their printed names).
 
+If you mostly play bass, set **GLOBAL SETTINGS → AUDIO → INSTRUMENT** to
+**BASS**: every model above that you add to a block from then on starts with
+INSTR at BASS, on the pedal and from the web editor. **GTR** is the default.
+The setting only chooses where a newly added effect starts: effects already in
+the chain and in your presets keep their own INSTR, and you can still change
+INSTR on any effect. BLEND's PICKUP switch is not changed by this setting. In the
+web editor, **All BASS** (in the edit tools) sets every INSTR of the preset on
+screen to BASS in one step, for a preset that is saved for bass.
+
 ### Two amps with SPLIT
 
 **SPLIT** (UTILITY / CAB) plays two chains side by side. The order of the blocks
 decides which is which: everything before SPLIT is path A, and everything after
 it is path B, which starts again from the clean guitar.
 
-**US-DLX → IR → SPLIT → CHIME → IR**
+**US-DLX → SPLIT → CHIME → RAINSEL → IR**
+
+A chain takes one IR block, so both amps share one cabinet: the RAINSEL joins the
+two paths before it (see [below](#join-the-two-paths-again)).
 
 On the pedal:
 
@@ -754,7 +963,7 @@ On the pedal:
 2. For another category, tap the footswitch, turn PARA and press it. The amps
    are in AMP / CAPTURE; IR and SPLIT are in UTILITY / CAB.
 3. Turn to the effect and press PARA. Check that **POWER** is ON.
-4. Do the same for each block. Choose a cabinet in each IR block with **CAB**.
+4. Do the same for each block. Choose the cabinet in the IR block with **CAB**.
    Use **POSITION** to move a block.
 5. Save the preset.
 
@@ -762,26 +971,25 @@ On the pedal:
 - **WIDTH** works with OUTPUT MODE **STEREO**: at 100, A is on the left and B on the right.
 - SPLIT off plays path A alone. Both amps use DSP all the time.
 - A drive before amp A is not heard in amp B: add another one after SPLIT.
-- To share a cabinet, delay or reverb, join the two paths again (below).
 
 #### Join the two paths again
 
 The first **RAINSEL** after a SPLIT is its join: there path A and path B meet,
 and every block after it plays on both, as one chain again.
 
-**US-DLX → SPLIT → CHIME → RAINSEL → IR → DELAY → REVERB**
+**US-DLX → SPLIT → CHIME → RAINSEL → IR → DELAY**
 
 1. Put the RAINSEL right after the last block of path B. On the pedal it is
    **RAIN / JOIN** in UTILITY / CAB; in the website search, type *join*.
 2. Chosen after a SPLIT, on the pedal or in the website, it starts with **DRY**
    and **WET** at 100, so both amps keep the levels set on SPLIT. The chain
    screen shows it as **A+B**, the website as **Join A+B**.
-3. Add the shared blocks after it: one cabinet, the delay and the reverb for both amps.
+3. Add the shared blocks after it: the cabinet and the delay for both amps. Two amps
+   use much of the DSP: adding SPACE or REVERB to this chain goes over the limit.
 
 - **DRY** is the level of path A and **WET** the level of path B (100 = as SPLIT
   leaves them).
 - Leave the join ON. Switched OFF it plays path A alone, as SPLIT OFF does.
-- One cabinet after the join saves a block and DSP against one cabinet on each path.
 - WIDTH (STEREO) keeps A on the left and B on the right only when the blocks after
   the join are delays, reverbs or modulation; anything else plays both in the middle.
 - A RAINSEL chosen before the SPLIT, or a second one after the join, is a plain
@@ -872,22 +1080,22 @@ output balance. As a starting point for a newly added US-DLX or CHIME block,
 MASTER 60 and LEVEL 57 are the current defaults. High-gain models may need
 different levels. Match sounds by listening rather than copying knob values.
 
-The block labelled **NAM** uses Frost FCM capture models. Frost converts
-supported NAM A2 captures into approximations; it does not run native NAM.
-BASS, MIDDLE and TREBLE adjust the model output by -12 to +12 dB, with
-0 dB neutral. They are saved per preset and do not change the capture file.
-**QUALITY** chooses how the capture is computed. **ENHANCED** (default) runs
-the model's saturation at twice the sample rate with anti-alias filters.
-**STANDARD** runs it at the normal rate with antiderivative anti-aliasing: it
-costs about half the DSP, so a long chain with NAM fits more easily. In offline
-tone tests STANDARD folds back less digital harshness than ENHANCED at high
-gain; a treble correction gives it about the same top octave as ENHANCED.
-On very clean captures it can fold back a little more high treble than
-ENHANCED. Compare both by ear on your capture. (Earlier firmware called these 2X and LITE; saved presets
-keep their setting.)
-Switching QUALITY makes a short click, so set it before the gig rather than
-while playing. Switching back to ENHANCED on a full chain is refused with DSP
-LIMIT. A NAM block added to a chain with no room for ENHANCED starts in STANDARD.
+The **NAM** block plays NAM A2 captures natively: the pedal runs the A2 Lite part
+of the original `.nam` file, not a conversion. **MODEL** chooses the capture (01–55 are
+yours; 00 is none), **GAIN** the level into it, **LEVEL** the output and **BASS**,
+**MIDDLE** and **TREBLE** the tone after it. Add an **IR** block for the cabinet, or leave
+it out for a capture that includes one. A chain takes one NAM and one IR block, and the
+pedal keeps the IR block right after the NAM: together they add no more delay than one
+of them. Next to the two there is room for seven effects. A preset from regular 44.1 kHz
+Frost opens with its NAM block off and without a capture.
+
+Frost contains no capture: add your own as described below. Until then the NAM block passes
+the guitar through, still with GAIN, LEVEL and the tone, and an IR block after it keeps working.
+
+A NAM saved with a cab of its own by an earlier 48 kHz test build opens with an IR block
+set to the built-in cab. When all nine blocks are in use, the built-in cab stays in the NAM block, with its
+**CAB**, **CAB VOL**, **LOW CUT** and **HIGH CUT**; replace another effect with an IR
+block to move it there.
 
 ### Wah with an expression pedal
 
@@ -902,22 +1110,15 @@ switched on, the same pedal is an input volume pedal.
 
 ### Add a capture model
 
-1. Open **NAMs & IRs → Amp models → Add model** on the website.
-2. Choose a supported `.nam` capture or a ready-made `.fcm` file.
-3. For a NAM conversion, optionally choose the recommended training `input.wav`
-   described on the page. Click **Convert** and allow a few minutes.
-4. Choose a name and MODEL number, then click **Write to pedal** and confirm.
-5. Choose **Use in this block** when offered, or select the model by name in
-   the Editor's NAM **MODEL** dropdown. Save the preset on the website or pedal.
+1. Open **NAMs & IRs → NAM captures** on the website.
+2. Choose a NAM A2 `.nam` file that includes the Lite part.
+3. Choose a name and one of the 55 positions, then write it to the pedal and confirm.
+4. Select it in the NAM block's **MODEL** list, on the website or the pedal, and
+   save the preset.
 
-MODEL 00 is built in; MODEL 01–63 are user model positions. Conversion quality
-depends on the capture. Replacing a model number changes all presets using it.
-
-To rename a stored capture, find it in **NAMs & IRs → Amp models**, click
-**Rename**, edit the prefilled name (up to 15 characters), and choose **Save**
-or **Cancel**. Renaming keeps its MODEL number and audio data, so existing
-presets keep using it. **Add a model…** in the Editor's MODEL dropdown opens
-the import form directly.
+Replacing a position changes all presets that use it. A NAM set to an empty
+position passes the guitar through. Cabinets have their own list: see
+[Cabinet IRs](#5-cabinet-irs).
 
 ## 5. Cabinet IRs
 
@@ -958,31 +1159,14 @@ The cabinet list also offers **Rename**: edit its prefilled name and choose
 references. **Add a cabinet…** in the Editor's CAB dropdown opens the import
 form directly. Names are limited to 15 characters.
 
-The website converts supported WAV files to a mono, 44.1 kHz, 512-tap response.
+The website converts supported WAV files to a mono, 44.1 kHz, 512-tap response, which the pedal plays at 48 kHz.
 Long reverberation tails are not retained as a full room impulse response.
 Replacing a CAB number changes every preset referencing it. If a referenced
 custom cabinet is missing, Frost uses the built-in cabinet until it is replaced.
 
-Preset recall uses the compact fast transaction even when custom IRs differ.
-Matching controller/DSP builds fade the final stereo output to silence before
-decoding and committing a preset, then warm the new path for two audio blocks
-and fade back in. This includes a brief silent gap and cuts effect tails.
-If the same unchanged custom IR is already loaded in the same block, its
-coefficients are reused with no upload. A different cabinet still transfers
-and prepares its coefficients after the preset route change; it does not
-repeat the slower multi-frame preset transaction first. Until the new IR is
-ready, the previous cabinet follows the established loading/fade behavior.
-Changed or missing files and older DSP firmware retain the normal recovery
-and loading paths. Preset changes still cut effect tails; this is not gapless
-switching and there is no multi-cabinet RAM cache.
-
-You can select another preset while an IR is loading using MIDI, website Load,
-or a footswitch tap or hold on the preset card. The latest selection
-wins; repeated next/previous actions advance from the queued selection. An
-obsolete transfer stops at a safe request boundary and restores a valid cabinet
-before handing off. An IR already finishing preparation/restoration is allowed
-to complete that final step. Loading the newly selected cabinet still takes
-time; the pedal no longer has to finish an obsolete full upload first.
+The cabinet runs on the pedal's second processor, straight from its file: a preset
+with another cabinet or capture is ready after a short silent fade. Preset changes
+cut effect tails; this is not gapless switching.
 
 If IR seems bypassed, check that the block is enabled and Global **CAB OVERRIDE**
 is OFF. If the tone is quiet, check amp level, IR VOL, Global OUTPUT LEVEL and
@@ -995,18 +1179,17 @@ storage, slots 01–20 receive factory sounds and 21–60 remain empty. Factory
 sounds use ordinary slots: rename, overwrite or delete them to use all 60 for
 your own sounds. Updating firmware preserves an existing Frost bank.
 
-### Upgrading from six slots
+### Coming from an earlier Frost
 
-The first start of nine-slot firmware converts the stored presets once, before
-the first preset loads. **Back up everything first** (section 9).
-
-- All 60 presets keep their names, effects, settings and CTL choices; blocks
-  7–9 start empty.
-- Cabinet slots shrink from 63 to 42 to make room. **CAB 43–63 are erased**;
-  a preset that used one plays the built-in cabinet (CAB 00) instead.
-- Delay times are unchanged: DIGI and TAPE up to 800 ms, PING up to 400 ms.
-- Going back to a six-slot version finds no presets: restore your backup.
-  Presets that use blocks 7–9 cannot move back to six slots.
+Presets of Frost 0.3.0 load as they are, with a NAM block off (see
+[section 4](#4-amp-heads-and-capture-models)); longer times than the ones
+this version reaches play at its maximum. Presets of Frost 0.1 and 0.2 are converted at the
+first start, which then takes longer: leave the pedal on until its screen appears. A place that
+already holds a newer preset keeps it. Version 0.4.0 showed those old presets as empty and
+refused to save; installing this version over it brings them back.
+The pedal refuses a preset that is too heavy for its DSP at 48 kHz (DSP LIMIT), even if
+Frost 0.3.0 played it: remove an effect or choose a lighter one. Presets saved by this version look empty on regular Frost.
+**Back up everything first** (section 9).
 
 ### Save the current sound
 
@@ -1022,7 +1205,9 @@ the first preset loads. **Back up everything first** (section 9).
 SAVE PRESET is greyed out until a preset has been loaded or saved. To load
 through this list, choose the preset number, press PARA, select **LOAD** and
 press again. **BACK**, at the end of the list, closes it. The preset card
-offers quicker footswitch navigation: a tap loads the next preset.
+offers quicker footswitch navigation: a tap goes to the next of the 60 slots.
+An empty slot shows **EMPTY** and loads an empty chain, so your guitar passes
+through unchanged; build a sound there and SAVE PRESET keeps it in that slot.
 
 The website's **Presets** page can rename, reorder, duplicate, export and
 delete stored presets. To store Editor changes from the website, choose
@@ -1034,7 +1219,9 @@ The pedal remembers the preset you are on and starts with it after a power
 cycle. It stores your choice once you have stayed on a preset for about two
 seconds and stopped playing for a moment, because saving briefly interrupts
 the cabinet IR. Quickly browsing through presets stores only the one you stop
-on. Unsaved edits are not kept: SAVE the preset to keep them.
+on. An empty slot is not remembered: the pedal then starts with the last
+stored preset you used. A preset from regular Frost that used FCM is not
+started with either: the pedal then starts with NAM and IR. Unsaved edits are not kept: SAVE the preset to keep them.
 
 ### Factory sounds
 
@@ -1076,14 +1263,34 @@ to an existing preset number. A setlist arranges songs in performance order.
    block 1.
 
 The song card shows the song name in a band and the current part below it
-(refer to [Pedal Screens](Pedal%20Screens.md#songs)). Tap the footswitch to advance a part. From a song's last part, the next tap
-loads the next song's first part. It stops at the end of the setlist.
+(refer to [Pedal Screens](Pedal%20Screens.md#songs)).
 
-A footswitch hold goes to the previous part when DISPLAY → **HOLD** is **BACK**
-(on the song card and on the chain); with **TUNER** (default) it opens the tuner.
-Previous part crosses song boundaries and stops at the beginning. Press PARA
-for the next song; turn PARA to go back to the chain. With LIST set to SETLIST,
-the pedal starts on the song card at the first part of the first song.
+**Play a song.** Tap the footswitch to go to the next part. After a song's last part, GLOBAL
+SETTINGS → DISPLAY → **LOOP** decides:
+
+- **SONG** (default): back to the first part of the same song. A song of one part
+  keeps playing without a gap.
+- **SETLIST**: on to the next song, and from the last song back to the first.
+
+**Change the song.** Turn PARA, either way and round the ends. The screen shows the
+picked song with its place in the setlist and **TAP TO START**; the sound does not
+change yet, so you can pick the next song while the last chord rings. Tap the
+footswitch or press PARA to start it at its first part. To drop the pick, turn back
+to the song that plays. The tuner keeps the pick; leaving the song card drops it.
+
+**Go to the effects.** With no song picked, press PARA: the chain opens on its first
+block. Turn PARA back one click to return to the song card.
+
+**Hold the footswitch.** FOOTSWITCH → **HOLD** chooses, on the song card and on the
+chain: **TUNER** (default) opens the tuner, **BACK** goes to the previous part (or
+drops a picked song) and **SONG** starts the picked song or the next one, so you can
+play the whole set with your foot.
+
+A MIDI foot controller can step through parts and songs, or go straight to a song:
+see [Setlist commands](MIDI%20Command.md#setlist-songs-and-parts).
+
+With LIST set to SETLIST, the pedal starts on the song card at the first part of the
+first song.
 
 There is one active setlist on the pedal. Use JSON export/import on the website
 to keep alternatives on your computer. Browser drafts are separate from pedal
@@ -1108,7 +1315,7 @@ open a menu or edit a setting; turn to change the value and press again.
 and exits.
 
 <table><tr>
-<td align="center"><img src="../assets/docs/screen-settings.png" alt="GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO (turn on for SYSTEM)" width="330"><br><sub>GLOBAL SETTINGS: AUDIO, DISPLAY, TAP TEMPO; turn on for SYSTEM</sub></td>
+<td align="center"><img src="../assets/docs/screen-settings.png" alt="GLOBAL SETTINGS: AUDIO, DISPLAY, FOOTSWITCH (turn on for TAP TEMPO and SYSTEM)" width="330"><br><sub>GLOBAL SETTINGS: AUDIO, DISPLAY, FOOTSWITCH; turn on for TAP TEMPO and SYSTEM</sub></td>
 <td align="center"><img src="../assets/docs/screen-settings-tap-tempo.png" alt="TAP TEMPO: on/off, note and target; turn on for TEMPO LED" width="330"><br><sub>TAP TEMPO: on/off, note and target; turn on for TEMPO LED</sub></td>
 </tr></table>
 
@@ -1121,14 +1328,16 @@ and exits.
 | AUDIO → GLOBAL EQ | **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB, default +0 dB | Three-band output EQ; 0 dB is flat |
 | AUDIO | **MONITOR** (direct monitoring) | ON (default), OFF | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
 | AUDIO | **REC** (USB recording) | STEREO (default), WET+DRY | What the computer records. STEREO: the pedal's output (in BALANCED, the mono signal on both channels). WET+DRY: left the effects in mono, right the dry guitar before INPUT and the effects |
+| AUDIO | **INSTR** (instrument) | GTR (default), BASS | The INSTR a newly added guitar model starts with; effects already in the chain or in presets keep theirs (section "Guitar pedals on bass") |
 | DISPLAY | **HOME** | CHAIN (default), STOMP | The home screen |
 | DISPLAY | **LIST** | PRESETS (default), SETLIST | What the LIST screen before block 1 shows: the preset card or the song card. With SETLIST the pedal starts on the song card |
+| DISPLAY | **LOOP** (setlist loop) | SONG (default), SETLIST | What follows the last part of a song: its first part (SONG), or the next song (SETLIST) |
 | DISPLAY | **CHAIN** (signal chain size) | SMALL, MEDIUM (default), LARGE | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |
 | DISPLAY | **BRIGHT** | 0–100% in steps of 10, default 100% | Screen brightness |
-| DISPLAY | **HOLD** | TUNER (default), BACK | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER: open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays |
-| DISPLAY | **FOOTSW** | BLOCK (selected block, default), CTL, A/B | Shown while HOME is CHAIN. BLOCK: the footswitch switches the selected block. CTL: a tap toggles the current preset’s CTL-enabled effects on the chain (Stomp always switches the selected block). A/B: a tap swaps the current preset and the one before it |
-| DISPLAY | **LED ON** | EFFECT (default), MINT, GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE | Footswitch light while the selected effect is on. EFFECT uses the colour of the selected effect's category. The footswitch shows the colour while you choose it |
-| DISPLAY | **LED OFF** | DARK (default), RED, BLUE, WHITE, EFFECT (all dim) | Footswitch light while the selected effect is off. Both can also be chosen on the website's Controller page |
+| FOOTSWITCH | **FOOTSW** | BLOCK (selected block, default), CTL, A/B | Shown while HOME is CHAIN. BLOCK: the footswitch switches the selected block. CTL: a tap toggles the current preset’s CTL-enabled effects on the chain (Stomp always switches the selected block). A/B: a tap swaps the current preset and the one before it |
+| FOOTSWITCH | **HOLD** | TUNER (default), BACK, SONG | What a footswitch hold does on every home screen (chain, Stomp, LIST screen). TUNER: open the tuner. BACK: the previous preset, or the previous song part when LIST is SETLIST; the screen stays. SONG: the next song of the setlist, or the tuner when LIST is PRESETS |
+| FOOTSWITCH | **LED ON** | EFFECT (default), MINT, GREEN, BLUE, ICE, PURPLE, PINK, RED, ORANGE, YELLOW, WHITE | Footswitch light while the selected effect is on. EFFECT uses the colour of the selected effect's category. The footswitch shows the colour while you choose it |
+| FOOTSWITCH | **LED OFF** | DARK (default), RED, BLUE, WHITE, EFFECT (all dim) | Footswitch light while the selected effect is off. Both can also be chosen on the website's Controller page |
 | TAP TEMPO | **TAP TEMPO** | OFF (default), ON | OFF: usual footswitch. ON: on a delay or modulation effect, taps set the tempo and a hold switches it on/off; the light flashes on the beat |
 | TAP TEMPO | **NOTE** (tap note) | 1/4 (default), 1/8 DOT, 1/8 | The note a tap sets. Also applies to MIDI tap and MIDI Clock |
 | TAP TEMPO | **TARGET** (tap target) | BLOCK (default), ALL | BLOCK: a footswitch tap sets the selected effect. ALL: it sets every tempo effect in the chain (GLOBAL TAP) |
@@ -1144,7 +1353,7 @@ the same when switching presets. It also remains active during MIDI global
 bypass, as an output correction. Flat global EQ skips its audio processing.
 Leave GLOBAL SETTINGS with BACK to save it with the other settings.
 
-To use the tuner, set DISPLAY → HOLD to TUNER (the default) and hold the
+To use the tuner, set FOOTSWITCH → HOLD to TUNER (the default) and hold the
 footswitch on a home screen. Holding never switches the selected block: bypass
 happens only when a short tap is released. Tap the
 footswitch to exit. In the tuner, press PARA to unlock reference adjustment,
@@ -1195,6 +1404,7 @@ not a firmware image.
 | Sound drops out briefly, then fades back in | The audio processor caught an invalid signal, reset the effects and resumed after about 50 ms. If it happens three times within two seconds, the output stays silent until you restart the pedal. Report the chain and steps |
 | CHAIN TOO BIG | The chosen effects do not fit together; replace one of the larger effects (see section 3) |
 | DSP LIMIT | The chain would overload the audio processor; replace a heavy effect (see section 3) |
+| MEMORY IN USE | The new block needs a memory another block holds (SHARES WITH names it): two delays, two reverbs of the REVERB/SPACE/SPRING kind, or a pair the delay memory cannot hold (see A delay beside a reverb that uses the delay memory) |
 | The computer sees no GP-5 audio device | The release includes USB audio. Check the installed version, USB data cable and computer audio-device settings |
 | A phone cannot find the GP-5 over Bluetooth | Set SYSTEM → BLUETOOTH to ON and connect through a BLE MIDI client to Frost; ordinary Bluetooth audio pairing is not supported |
 | The phone or computer lists the pedal as **OpenGP5** | Earlier images gave that name after connecting and the device kept it. Remove (forget) the pedal in its Bluetooth settings or MIDI app and connect again: it shows as **Frost** |
@@ -1219,7 +1429,7 @@ the [Effects list](Effects%20list.md).
 4. Save to an unused preset using PRESETS → destination → SAVE.
 5. Turn PARA back from block 1 to the preset card and tap the footswitch to
    step through saved sounds.
-6. Hold the footswitch to tune (DISPLAY → HOLD = TUNER), then tap it to return.
+6. Hold the footswitch to tune (FOOTSWITCH → HOLD = TUNER), then tap it to return.
 7. Back up the saved bank from the website before making larger changes.
 
 More detail: [Website Guide](Website%20Guide.md) ·

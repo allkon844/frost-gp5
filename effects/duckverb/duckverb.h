@@ -3,7 +3,7 @@
 /* DUCKVERB: a ducking hall reverb. The wet stays down while you play and blooms in the pauses,
  * so a long hall never washes over the notes. Frost's own code, REVERB's STD network on the
  * delay-class ring:
- *  - Rate: the ring's 22,050 Hz path (frost_dr_*, delay.h); the mid comes back through
+ *  - Rate: the ring's 24,000 Hz path (frost_dr_*, delay.h); the mid comes back through
  *    frost_dr_out on rate.a, the STEREO side through the same on rate.b.
  *  - Input: two 180 Hz high-pass poles (no mud into the hall), then two allpasses (5.1, 7.6 ms;
  *    g +0.6, -0.6).
@@ -35,8 +35,14 @@ typedef struct {
     float hp[2];           /* input high-pass */
     float lp[4];           /* per line: TONE damping */
     float env;             /* the dry input's peak follower */
+    FrostDelayRate rate;   /* 2026-12-20 (option 2): its resampler while it plays from the reverb's memory (ring 0) */
 } FrostDuckverb;
 void frost_duckverb_reset(FrostDuckverb *s);
 float frost_duckverb_sample(FrostDuckverb *s,float x,const float *p);
 void frost_duckverb_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_duckverb_ring_sample(FrostDuckverb *s,float x,const float *p);   /* the pedal's kernel in the reverb's memory (delay.h FROST_RING_PARTS) */
+void frost_duckverb_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+/* 2026-12-20 (option 2): the reverb workspace's words while the chain plays a DUCKVERB there (its ring pointer is then
+ * 0), else 0. Set by engine/chain.h frost_ring_bind. */
+extern int16_t *frost_duckverb_rev;
 #endif

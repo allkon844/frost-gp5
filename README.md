@@ -30,23 +30,23 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 
 - **Nine-slot signal chain:** select effects, adjust parameters, change their
   order and bypass individual blocks.
-- **85 effect and amp types:** drives, distortion, dynamics, EQ, modulation,
+- **115 effect and amp blocks:** drives, distortion, dynamics, EQ, modulation,
   delay, reverb, pitch effects, acoustic simulation and eight amp-head voices.
-- **Capture models:** convert supported NAM A2 captures into Frost FCM models
-  and manage up to 64 model positions through the website.
+- **NAM captures:** play NAM A2 captures (the A2 Lite part of the file) natively,
+  with 55 positions for your captures. The firmware contains no capture: add your own.
 - **Cabinet IRs:** a built-in cabinet plus 42 custom cabinet positions.
 - **60 editable presets:** 20 factory sounds on first use and space for your
   own sounds. Existing Frost presets survive firmware updates.
 - **Pedal screens:** the Chain or Stomp home screen, plus a LIST screen
   before block 1 with the current preset or the current song part.
-- **Songs and setlists:** assign presets to song parts and advance them with
-  the footswitch.
+- **Songs and setlists:** assign presets to song parts, step through them with
+  the footswitch and pick songs with PARA or MIDI.
 - **Tuner and global settings:** tuning reference, input/output levels,
   cabinet override, three-band global output EQ and display preferences.
 - **USB MIDI:** preset recall, every effect’s parameters and switches, expression,
   tap tempo, tuner, scene masks, global bypass and incoming MIDI Clock.
   See the [MIDI guide](docs/MIDI%20Command.md) for mappings and USB host requirements.
-- **USB audio:** stereo 16-bit 44.1 kHz recording/playback and a saved Direct
+- **USB audio:** stereo 16-bit 48 kHz recording/playback and a saved Direct
   Monitoring switch. DAW/backend compatibility remains under test.
 - **Bluetooth MIDI:** receive BLE MIDI with a saved Bluetooth on/off switch.
   Phone/computer music streaming is not implemented.
@@ -54,7 +54,9 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
   **NAMs & IRs** library with import, rename and download, preset management
   and patch loading, backups and USB firmware installation.
 
-Frost plays converted capture approximations; it does **not** run native NAM.
+From 0.4.0 Frost runs at 48 kHz and plays NAM A2 Lite natively. Versions up
+to 0.3.0 run at 44.1 kHz and play converted approximations (FCM) instead; the
+website serves both.
 Heavy chains can exceed the DSP budget. Preset changes do not provide
 effect-tail spillover. Recall fades through a silent gap; changed custom IRs
 still take time to load. Storage writes can briefly interrupt audio.
@@ -63,7 +65,7 @@ but click-free switching and professional live use remain unqualified.
 
 The release firmware includes **USB audio and Bluetooth MIDI** alongside all
 effect, preset and IR changes; see the [build guide](docs/Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 44.1 kHz and BLE MIDI control.
+It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
 Short device checks cover USB recording/playback and BLE MIDI reception.
 USB audio/BLE remains experimental; long-session stability and heavy-chain load
 still need qualification. Bluetooth phone-audio streaming is not implemented.
@@ -109,14 +111,9 @@ If Frost is useful to you, you can help support its development:
 
 ## Credits
 
-Frost builds on **[OpenGP5](https://github.com/OpenGP5/OpenGP5)**. Thank you to
-its contributors for the GP-5 platform, hardware interfaces, USB firmware
-tools and shared research that made Frost possible.
-
-Special thanks to **[ignapams-lang](https://github.com/ignapams-lang)** for a
-large share of Frost's recent work: the redesigned pedal screens, the website's
-skins and preset library, dozens of new effects (from FREEZE, SHIMMER and the
-new reverbs to the bass pack, the momentary effects and the Airwindows ports),
-the A/B footswitch mode, lighter DSP code and the frost-screen test builds.
+Frost builds on the work of [OpenGP5](https://github.com/OpenGP5) and its
+contributors. Special thanks to [ignapams-lang](https://github.com/ignapams-lang),
+[felipe2tecnologia](https://github.com/felipe2tecnologia), and
+[ShimShamSam](https://github.com/ShimShamSam) for their contributions to Frost.
 
 Thanks also to everyone testing Frost and reporting reproducible issues.

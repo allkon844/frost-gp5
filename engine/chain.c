@@ -52,25 +52,26 @@ FROST_COLD int frost_chain_bind_reverb(FrostChain *s,FrostReverbWorkspace *works
 }
 int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
 {
-    unsigned i,irs=0,delays=0,mods=0,reverbs=0,route[FROST_SLOTS];
+    unsigned i,irs=0,delays=0,mods=0,reverbs=0,route[FROST_SLOTS];FROST_ANTDLY_DECL
     if(s->started || s->transition || count>FROST_SLOTS || (count && !types))return 0;
     for(i=0;i<count;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
-        if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+        {unsigned one=types[i]==FROST_IR?1u:types[i]==FROST_NAM?2u:0u;if(irs&one)return 0;irs|=one;}   /* the controller runs one NAM and one cab */
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
+        FROST_ANTDLY_STEP(ants,types[i]);
         route[i]=types[i];
     }
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(irs,delays))return 0;
+#ifndef FROST_ANTDLY_IN_ADMISSION
+    if(FROST_ANTDLY_REFUSES(ants))return 0;
 #endif
     /* Validate entire route before mutation. Cold replacement resets all slot
      * parameters, enable state and histories; never resets faults. */
     irs=mods=0;
     for(i=0;i<FROST_SLOTS;++i){
         unsigned type=i<count?route[i]:FROST_EMPTY;
-        void *workspace=type==FROST_IR?(void *)&s->ir_pool[irs++]:frost_type_is_delay(type)?(void *)s->delay_workspace:0;
+        void *workspace=type==FROST_IR?(void *)&s->ir_pool[irs++]:frost_type_is_delay(type) || type==FROST_ANTDLY?(void *)s->delay_workspace:0;
         if(frost_type_is_modulation(type))workspace=&s->modulation_pool[mods++];
         if(frost_type_is_reverb(type))workspace=s->reverb_workspace;
         frost_instance_init_workspace(&s->slots[i],type,workspace);
@@ -78,6 +79,9 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
     }
     s->pre_count=count;
     frost_side_route(s,0);
+#ifndef FROST_ANTDLY_IN_ADMISSION
+    frost_ring_bind(s);   /* the release DSP binds in frost_ovl_plan_load */
+#endif
     return 1;
 }
 /* effects/split: WIDTH needs the two paths to meet at the output, or at a RAINSEL with only mono-safe blocks after
@@ -128,22 +132,25 @@ FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
 FROST_CTL_RAM unsigned frost_chain_transition(const FrostChain *s){return s->transition;}
 FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,const unsigned *order,unsigned pre_count)
 {
-    unsigned i,irs=0,delays=0,mods=0,reverbs=0,mask=0,changed=pre_count!=s->pre_count;
+    unsigned i,irs=0,delays=0,mods=0,reverbs=0,mask=0,changed=pre_count!=s->pre_count;FROST_ANTDLY_DECL
     unsigned next_types[FROST_SLOTS],next_order[FROST_SLOTS];
     if(s->transition || !types || !order || pre_count>FROST_SLOTS)return 0;
     for(i=0;i<FROST_SLOTS;++i){
         if(types[i]!=FROST_EMPTY && !frost_effect_find(types[i]))return 0;
-        if(types[i]==FROST_IR && ++irs>FROST_IR_WORKSPACES)return 0;
+        {unsigned one=types[i]==FROST_IR?1u:types[i]==FROST_NAM?2u:0u;if(irs&one)return 0;irs|=one;}   /* the controller runs one NAM and one cab */
         if(frost_type_is_delay(types[i]) && (!frost_chain_delay_available(s,types[i]) || ++delays>FROST_DELAY_WORKSPACES))return 0;
         if(frost_type_is_modulation(types[i]) && (!s->modulation_pool || ++mods>FROST_MOD_WORKSPACES))return 0;
         if(frost_type_is_reverb(types[i]) && (!s->reverb_workspace || ++reverbs>FROST_REVERB_WORKSPACES))return 0;
         if(order[i]>=FROST_SLOTS || (mask&(1u<<order[i])))return 0;
         mask|=1u<<order[i];
+#ifndef FROST_ANTDLY_IN_ADMISSION
+        FROST_ANTDLY_STEP(ants,types[i]);
+#endif
         if(types[i]!=s->slots[i].type || order[i]!=s->order[i])changed=1;
         next_types[i]=types[i];next_order[i]=order[i];
     }
-#ifdef FROST_CONTROLLER_DELAY
-    if(!frost_chain_audio_streams_fit(irs,delays))return 0;
+#ifndef FROST_ANTDLY_IN_ADMISSION
+    if(FROST_ANTDLY_REFUSES(ants))return 0;
 #endif
     if(!changed)return 1;
     /* Stage all source fields before later processing can mutate slot state. */
@@ -178,7 +185,7 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
     for(i=0;i<FROST_SLOTS;++i){
         unsigned type=s->pending_types[i];
         if(type!=s->slots[i].type){
-            void *workspace=frost_type_is_delay(type)?(void *)s->delay_workspace:0;
+            void *workspace=FROST_ANTDLY_RING_HERE(type)?(void *)s->delay_workspace:0;
             unsigned policy=s->slots[i].bypass_policy;
             if(frost_type_is_reverb(type))workspace=s->reverb_workspace;
             if(type==FROST_IR)for(j=0;j<FROST_IR_WORKSPACES;++j)if(!(used&(1u<<j))){
@@ -188,9 +195,6 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
                 workspace=&s->modulation_pool[j];mod_used|=1u<<j;break;
             }
             frost_instance_init_workspace(&s->slots[i],type,workspace);
-            /* 9-slot work: a new NAM admitted only as LITE starts in LITE (QUALITY, parameter 6). */
-            if(type==FROST_FCM && s->pending_policy_slot>=FROST_SLOTS && ((s->pending_policy_value>>i)&1u))
-                s->slots[i].target[6]=s->slots[i].current[6]=1.0f;
             initialized|=1u<<i;
             s->slots[i].bypass_policy=policy;
         }
@@ -228,6 +232,9 @@ FROST_RECALL_COMMIT_RAM FROST_COLD static void frost_chain_commit_route(FrostCha
     }
     if(frost_ir_bypass_pending<2u){frost_ir_bypass=frost_ir_bypass_pending;frost_ir_bypass_pending=2u;}
     frost_side_route(s,amp);   /* beta.14 stereo fold rule */
+#ifndef FROST_ANTDLY_IN_ADMISSION
+    frost_ring_bind(s);   /* 2026-12-20: tail delays (engine/chain.h); the release DSP binds in frost_ovl_plan_load */
+#endif
 #ifdef FROST_IR_LINK
     if(frost_ir_remote_pending<2u){frost_ir_remote=frost_ir_remote_pending;frost_ir_remote_pending=2u;}
 #endif

@@ -5,8 +5,8 @@
 #include "../../engine/overlay_far_on.h"
 
 #define FO_HYST 0.004f        /* detector hysteresis */
-#define FO_PMIN 42            /* 1050 Hz */
-#define FO_PMAX 640           /* 69 Hz */
+#define FO_PMIN 46            /* 1050 Hz */
+#define FO_PMAX 697           /* 69 Hz */
 #define FO_NOTE 0.0045f       /* note on above this envelope */
 #define FO_PICK 0.015f        /* a fresh pick: envelope above this and 2.1 x the slow one */
 #define FO_DAMP 0.085f        /* SVF damping: Q about 11.8 */
@@ -89,8 +89,11 @@ FROST_HOT FROST_NOINLINE FROST_OVL(freqout) void frost_freqout_block(void *state
             lp+=sf*bp;hp=xi-lp-FO_DAMP*bp;bp+=sf*hp;
             v=(0.45f*bp+0.22f*fo_sin01(ph))*drive;
             v=frost_clampf(v,-1.5f,1.5f);v=v-0.14814815f*v*v*v;   /* cubic soft clip, 1 at 1.5 */
-            out=sw*sus*ceil*v;
-            y[i]=dry?xi+out:out;
+            if(dry){   /* 2026-12-19 (Discord, clipping): the harmonic gets the headroom the guitar leaves, ~2 x its envelope */
+                /* 2026-12-19 (issue #69): and never more than this sample leaves, since the envelope lags a transient */
+                float room=0.98f-2.0f*ef,now_room=0.98f-ax;room=now_room<room?now_room:room;room=room<0.0f?0.0f:room;
+                out=sw*sus*(ceil<room?ceil:room)*v;y[i]=xi+out;
+            }else{out=sw*sus*ceil*v;y[i]=out;}
         }
         if(!((++cnt)&63u)){lp1=fo_flush(lp1);lp2=fo_flush(lp2);hp1=fo_flush(hp1);ef=fo_flush(ef);es=fo_flush(es);sus=fo_flush(sus);bp=fo_flush(bp);lp=fo_flush(lp);}
     }

@@ -21,15 +21,17 @@ void frost_ensemble_reset(FrostEnsemble *s)
 }
 
 /* One voice: the original's 3-point read at offset (taps offset - 1, offset, offset + 1
- * samples back from the newest), with its curvature term. */
+ * samples back from the newest), with its curvature term. 2026-12-24 (round 4): in ring units; the block scales the sum
+ * of the four voices once (frost_unpcm16's 1/8192 is a power of two, so every product and sum scales exactly: the same
+ * value bit for bit, three multiplies a voice fewer). */
 static inline __attribute__((always_inline)) float en_voice(const int16_t *buf,unsigned wr,float off)
 {
     unsigned n0;float f,a,b,c;
     off=off<1.0f?1.0f:off>2040.0f?2040.0f:off;
     n0=(unsigned)off;f=off-(float)n0;
-    a=frost_unpcm16(buf[(wr-n0+1u)&EN_MASK]);
-    b=frost_unpcm16(buf[(wr-n0)&EN_MASK]);
-    c=frost_unpcm16(buf[(wr-n0-1u)&EN_MASK]);
+    a=(float)buf[(wr-n0+1u)&EN_MASK];
+    b=(float)buf[(wr-n0)&EN_MASK];
+    c=(float)buf[(wr-n0-1u)&EN_MASK];
     return a*(1.0f-f)+b+c*f-((a-b)-(b-c))*0.02f;
 }
 
@@ -40,9 +42,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
     int16_t *buf=s->buf;
     const float A=frost_clampf(p[0]*0.01f,0.0f,1.0f),B=frost_clampf(p[1]*0.01f,0.0f,1.0f),
         wet=frost_clampf(p[2]*0.01f,0.0f,1.0f),
-        w=A*A*A*0.001f,w2=w*w,                       /* the original's speed, radians per sample */
+        w=A*A*A*0.00091875f,w2=w*w,                       /* the original's speed, radians per sample */
         rc=1.0f-w2*(0.5f-w2*(1.0f/24.0f)),rs=w*(1.0f-w2*(1.0f/6.0f)),
-        range=B*B*B*400.0f,mod=range*wet,
+        range=frost_clampf(B*B*B*435.37415f,0.0f,408.0f),mod=range*wet,
         r1=range,r2=2.0f*range,r3=3.0f*range,r4=4.0f*range,
         dry=1.0f-wet,gw=wet*0.125f;
     const unsigned bass=frost_bass_on(p[3]);const float gx=bass?frost_onepole(150.0f):0.0f;
@@ -55,8 +57,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
         /* air: the highs the interpolated reads lose, added back before the ring */
         af=ap-xi;
         if(!(cnt&1u)){ae+=af;ao-=af;af=ae;}else{ao+=af;ae-=af;af=ao;}
-        ao=(ao-(ao-ae)*0.00390625f)*0.99990001f;
-        ae=(ae-(ae-ao)*0.00390625f)*0.99990001f;
+        ao=(ao-(ao-ae)*0.00358943751f)*0.999908134f;
+        ae=(ae-(ae-ao)*0.00358943751f)*0.999908134f;
         ap=xi;
         buf[wr]=frost_pcm16(in+af*wet);
         /* sin(sweep + k) = sin cos k + cos sin k */
@@ -64,6 +66,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(ensemble) void frost_ensemble_block(void *sta
         t+=en_voice(buf,wr,r2+mod*(sn*0.540302306f+c*0.841470985f));
         t+=en_voice(buf,wr,r3+mod*(sn*-0.416146837f+c*0.909297427f));
         t+=en_voice(buf,wr,r4+mod*(sn*-0.989992497f+c*0.141120008f));
+        t*=1.0f/8192.0f;   /* frost_unpcm16, once for the four voices */
         y[i]=bass?blp+gw*t+dry*in:gw*t+dry*xi;
         v=c*rc-sn*rs;sn=sn*rc+c*rs;c=v;
         wr=(wr+1u)&EN_MASK;

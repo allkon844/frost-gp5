@@ -15,7 +15,7 @@
  * Rates (QUALITY): HQ (0, the value pre-QUALITY presets carry) runs the
  * network at 22,050 Hz, the original's own undersampled rate (input
  * decimated with frost_dr_in, wet interpolated back with frost_dr_out).
- * STD (1) runs the same network at 11,025 Hz (two poles at 3.8 kHz in,
+ * STD (1) runs the same network at 12,000 Hz (two poles at 3.8 kHz in,
  * each half-rate pair's mean into the core, linear interpolation and one
  * pole at 5 kHz out, as REVERSE/TAPE STD), about half the work and a
  * darker top; the same partition is reused (effective lengths halve, same
@@ -85,4 +85,6 @@ typedef struct {
 void frost_verbity2_reset(FrostVerbity2 *s);
 float frost_verbity2_sample(FrostVerbity2 *s,float x,const float *p);
 void frost_verbity2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);   /* settled block entry */
+float frost_verbity2_ring_sample(FrostVerbity2 *s,float x,const float *p);   /* the pedal's kernel beside a tail delay (delay.h FROST_RING_PARTS) */
+void frost_verbity2_ring_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
 #endif

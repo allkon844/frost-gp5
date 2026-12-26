@@ -17,7 +17,8 @@ def snapshot_words(preset):
     from preset_io import TYPES
     d=preset.data;slots=d['slots']
     version=6 if any(TYPES[s['type']] not in (255,) and TYPES[s['type']]>=9 for s in slots) or any(
-        s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0. for s in slots) else 1
+        (s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0.) or (s['type']=='chorus' and s['parameters'].get('INSTR',0.)!=0.)
+        for s in slots) else 1
     values=[version,44100,d['pre_count']]
     extra=L.N-len(slots)   # a six-slot preset in a nine-slot firmware: EMPTY slots, in place
     values += [TYPES[s['type']] for s in slots]+[255]*extra+list(d['order'])+list(range(len(slots),L.N))
@@ -29,10 +30,10 @@ def snapshot_words(preset):
     values += [0]*(3*extra);extension += [0]*((L.PARAMETERS-3)*extra)
     irs=[]
     for s in slots:
-        if s['type']=='ir':irs.append(list(preset.assets.get(s['id'],(1.,))))
+        if s['type']=='ir':irs.append(list(preset.assets.get(s['id'],(1.,)))[:L.IR_SAMPLES])   # the controller plays the whole cabinet
     irs += [[] for _ in range(2-len(irs))]
     values += [len(ir) for ir in irs]
-    for ir in irs:values += [bits(v) for v in ir]+[0]*(512-len(ir))
+    for ir in irs:values += [bits(v) for v in ir]+[0]*(L.IR_SAMPLES-len(ir))
     if version==6:values += extension
     elif any(extension):raise ValueError('version-1 preset cannot carry extended parameters')
     if len(values)!=words_for(version):raise ValueError('preset word count differs from protocol')

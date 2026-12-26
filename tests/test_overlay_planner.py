@@ -13,7 +13,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from overlay_layout import Layout   # noqa: E402
+from overlay_layout import Layout, own_rows, ring_parts   # noqa: E402
 
 
 @unittest.skipUnless(os.environ.get("FROST_PLANNER_ELF") and os.environ.get("FROST_PLANNER_BASELINE_ELF"),
@@ -53,7 +53,7 @@ class OverlayPlannerTest(unittest.TestCase):
         if family & set(range(45, 52)):   # 2026-12-17: the clean amps play from ampheads (45), the lead ones from ampleads (49)
             family |= set(range(45, 52))
         index = bytearray(effects)
-        for i, (kind, *_rest) in enumerate(rows):
+        for i, (kind, *_rest) in enumerate(own_rows(rows)):   # a ring part (2026-12-20) is not its type's own module
             index[kind] = i + 1
         if layouts[new].compact:   # types that share a module have its index too
             # the amp heads always (since 2026-12-17 the lead ones 50, 51 share JCM800's row 49, the clean ones DELUXE's);
@@ -73,7 +73,7 @@ class OverlayPlannerTest(unittest.TestCase):
                             for i in range(9)) == defaults]
         self.assertEqual(len(strides), 1)
         stride = strides[0]
-        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_fcm_block_kernel",
+        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_nam_block_kernel",
                  "frost_amphead_block_kernel", "frost_sl100_block_kernel", "frost_ts_block_kernel",
                  "frost_dd3_block_kernel", "frost_ovl_loaded_bytes", "frost_ovl_overflows",
                  "frost_ovl_loaded_inv"]
@@ -221,7 +221,16 @@ class OverlayKeepTest(unittest.TestCase):
                 first |= {used + size for used in first if used + size <= pool_size}
             return any(sum(sizes) - used <= pool2_size for used in first)
 
-        module_of = {kind: i for i, (kind, *_rest) in enumerate(rows)}
+        module_of = {kind: i for i, (kind, *_rest) in enumerate(own_rows(rows))}
+        # 2026-12-20: beside an owner a tail delay, and the owner where it has one, play from its ring part (the rows
+        # after the own modules); frost_ring_bind pairs exactly two delay-class blocks of which one can be a tail
+        ring_of = {kind: len(own_rows(rows)) + i for i, (kind, *_rest) in enumerate(rows[len(own_rows(rows)):])}
+        meta = (Path(__file__).resolve().parents[1] / "engine/metadata.h").read_text()
+        ids = {n: i for i, n in enumerate(re.findall(r"FROST_([A-Z0-9_]+)", re.sub(r"/\*.*?\*/", "", meta[meta.index("enum { FROST_GAIN"):meta.index("FROST_EFFECTS")], flags=re.S)))}
+        delay_kinds = {ids[n] for n in re.findall(r"FROST_(\w+)", re.search(r"case (FROST_DELAY:[^;]*)return FROST_WORKSPACE_DELAY;", meta).group(1))}
+        tail_kinds = {ids[n] for n in re.findall(r"type==FROST_(\w+)", re.search(r"frost_ring_tail_ok\(unsigned type\)\s*\{([^}]*)\}", meta).group(1))}
+        reverb_kinds = {ids[n] for n in re.findall(r"FROST_(\w+)", re.search(r"case (FROST_REVERB:[^;]*)return FROST_WORKSPACE_REVERB;", meta).group(1))}
+        duckverb = ids["DUCKVERB"]
         src = (Path(__file__).resolve().parents[1] / "engine/metadata.h").read_text()
         body = re.sub(r"/\*.*?\*/", "", src[src.index("enum { FROST_GAIN"):src.index("FROST_EFFECTS")], flags=re.S)
         names = re.findall(r"FROST_([A-Z0-9_]+)", body)
@@ -245,7 +254,14 @@ class OverlayKeepTest(unittest.TestCase):
             kinds = {k if k in own else deluxe + 4 if deluxe + 4 in own and deluxe + 4 <= k <= last_amp else deluxe if deluxe <= k <= last_amp
                      else 66 if 85 <= k <= 87 else 89 if k == 90 else k
                      for k in route if k < effects}
-            return {module_of[k] for k in kinds if k in module_of}
+            # option 2 (2026-12-20): one DUCKVERB beside another delay-class block and no reverb plays from the reverb
+            # memory (its ring part) unless it is the owner beside one tail delay (engine/metadata.h frost_ring_duck_moves)
+            ducks = sum(k == duckverb for k in route)
+            delays = [k for k in route if k in delay_kinds and k != duckverb]
+            tail = any(k in tail_kinds for k in delays)
+            moved = bool(ducks) and not any(k in reverb_kinds for k in route) and len(delays) + ducks >= 2 and not (ducks == 1 and len(delays) == 1 and tail)
+            pair = len(delays) + ducks - moved == 2 and tail
+            return {ring_of[k] if (moved if k == duckverb else pair) and k in ring_of else module_of[k] for k in kinds if k in module_of}
 
         def state():
             return layout.mask(layout.placed), layout.mask(layout.copy_mask), struct.unpack("<%dH" % count, layout.mem(layout.at, 2 * count))
@@ -254,7 +270,8 @@ class OverlayKeepTest(unittest.TestCase):
         choices = list(range(effects)) + [255] * 12
         route = [255] * 9
         sizes = [(end - start + 7) & ~7 for _k, start, end, _e in rows]
-        loads = kept = 0
+        loads = kept = split_maps = 0
+        split_steps = "frost_route_commit_step" in sym
         for step in range(1500):
             r = rng.random()
             if r < 0.6:      # one slot changes type (a live route edit)
@@ -268,12 +285,32 @@ class OverlayKeepTest(unittest.TestCase):
             overflows = struct.unpack("<I", read("frost_ovl_overflows"))[0]
             for i, kind in enumerate(route):
                 t.uc.mem_write(chain + stride * i, struct.pack("<I", kind))
-            t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 1))
+            # every other load as the silent route commit does it (2026-12-21): the plan, then the block map
+            # and copy start, each in a later step of its own, then the copy
+            split = split_steps and step % 2 == 1
+            t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 2 if split else 1))
             copied.clear()
             layout.clear_copy_mask()   # copy_mask: an unchanged set returns early
-            call("frost_ovl_load", chain)
-            while call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
-                pass
+            if split:
+                planned = state()
+                call("frost_ovl_load", chain)
+                self.assertEqual((state(), copied), (planned, []), step)   # nothing planned or copied yet
+                self.assertEqual(call("frost_ovl_copy_step", 0), 1, step)
+                t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 0))
+                more = call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048)))   # the plan
+                self.assertEqual(copied, [], step)
+                if more:   # the block map and copy start
+                    self.assertEqual(call("frost_ovl_copy_step", 0), 1, step)
+                    more = call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048)))
+                    self.assertEqual(copied, [], step)
+                    split_maps += 1
+                self.assertEqual(struct.unpack("<I", read("frost_ovl_defer"))[0], 0, step)
+                while more and call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
+                    pass
+            else:
+                call("frost_ovl_load", chain)
+                while call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
+                    pass
             call("frost_ovl_copy_step", 0)
             placed, mask, at = state()
             got = [m for m in range(count) if placed >> m & 1]
@@ -287,12 +324,13 @@ class OverlayKeepTest(unittest.TestCase):
                 _k, start, end, _e = rows[m]
                 self.assertEqual(bytes(t.uc.mem_read(address_of(b), end - start)),
                                  bytes(t.uc.mem_read(start, end - start)), (step, m))
-            # every module kernel the chain needs points at its intact copy
+            # every module kernel the chain needs points at its intact copy (a type's other part may stay placed, unused)
+            want = module_set(route)
             for m in got:
                 kind, start, end, entry = rows[m]
                 k = struct.unpack("<I", t.uc.mem_read(kernels + 4 * kind, 4))[0]
                 want_kernel = address_of(at[m]) + (entry - start)
-                if k:
+                if k and m in want:
                     self.assertEqual(k, want_kernel, (step, m))
                 if kind == 66 and 85 not in own:   # the bass family (builds before 2026-12-17): each type its own entry in the same copy
                     thumb = entry - sym["frost_bass_sample"]["address"]
@@ -318,7 +356,6 @@ class OverlayKeepTest(unittest.TestCase):
                 owner, fn = (deluxe, "frost_amphead") if clean else (deluxe + 4, "frost_amplead")
                 if kern(owner):
                     self.assertEqual(block - kern(owner), sym[fn + "_block"]["address"] - sym[fn + "_sample"]["address"], (step, route))
-            want = module_set(route)
             if fits([sizes[m] for m in want]):   # admissible: everything loads
                 self.assertEqual(struct.unpack("<I", read("frost_ovl_overflows"))[0], overflows, step)
                 self.assertTrue(all(placed >> m & 1 for m in want), step)
@@ -339,6 +376,8 @@ class OverlayKeepTest(unittest.TestCase):
         self.assertEqual(loads, 1500)
         self.assertGreater(second, 50)   # the second pool was used
         self.assertGreater(kept, 1000)   # most route changes copy only new modules
+        if split_steps:
+            self.assertGreater(split_maps, 500)   # the split commit planned most of its loads
 
 
 if __name__ == "__main__":

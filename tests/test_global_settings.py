@@ -32,25 +32,28 @@ class GlobalSettingsTests(unittest.TestCase):
     def leave(self):
         c=self.lib;self.go_row(BACK);c.ge_press();self.settle()
     def test_menu_tree_audio_display_system_and_eq_submenu(self):
-        """32k: GLOBAL SETTINGS lists AUDIO, DISPLAY, TAP TEMPO, SYSTEM and BACK; GLOBAL EQ
+        """32k: GLOBAL SETTINGS lists AUDIO, DISPLAY, FOOTSWITCH (2026-12-19), TAP TEMPO, SYSTEM and BACK; GLOBAL EQ
         is a submenu of AUDIO; BACK and the footswitch go up one level, back to
         the entry that was opened."""
         c=self.lib;self.open_settings()
-        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,6))
+        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,7))
         rows={}
-        for top in range(1,5):
+        for top in range(1,6):
             settings_nav.top(c);settings_nav.turn_to(c,top);c.ge_press()
             rows[top]=[]
             for pos in range(c.ge_settings_count()):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
-        self.assertEqual(rows[1][:4]+rows[1][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR,N.USB_REC] if hasattr(c,"ge_monitor_now") else [])+[N.BACK])
-        self.assertEqual(rows[2],[N.HOME,N.CHAIN,N.FOOTSWITCH,N.LIST,N.BRIGHT,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
-        self.assertEqual(rows[3],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
-        self.assertEqual(rows[4],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
-        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,4))   # BACK -> top, on SYSTEM
-        settings_nav.turn_to(c,3);c.ge_press();self.assertEqual(c.ge_settings_menu(),5)
-        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # on TAP TEMPO
+        self.assertEqual(rows[1][:4]+rows[1][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.INSTRUMENT,N.BACK])
+        self.assertEqual(rows[2],[N.HOME,N.CHAIN,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
+        self.assertEqual(rows[3],[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])   # the footswitch settings, out of DISPLAY
+        self.assertEqual(rows[4],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
+        self.assertEqual(rows[5],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+([N.RESET] if hasattr(c,"ge_bluetooth_now") else [N.RESET,N.FACTORY])+[N.BACK])
+        c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,5))   # BACK -> top, on SYSTEM
+        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual(c.ge_settings_menu(),5)
+        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,4))   # on TAP TEMPO
+        settings_nav.turn_to(c,3);c.ge_press();self.assertEqual(c.ge_settings_menu(),6)
+        settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # on FOOTSWITCH
         settings_nav.top(c);settings_nav.turn_to(c,1);c.ge_press();settings_nav.turn_to(c,4);c.ge_press()
         self.assertEqual(c.ge_settings_menu(),4)
         self.assertEqual([(settings_nav.turn_to(c,p),c.ge_settings_row())[1] for p in range(4)],[N.EQ_BASS,N.EQ_MIDDLE,N.EQ_TREBLE,N.BACK])
@@ -60,7 +63,7 @@ class GlobalSettingsTests(unittest.TestCase):
         c.ge_foot();self.settle();self.assertEqual(c.ge_view(),CHAIN)
         self.open_settings();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,0))   # reopens at the top
     def test_footswitch_led_colours(self):
-        """DISPLAY -> LED ON / LED OFF: EFFECT and DARK by default (2026-12-03: the light takes the selected
+        """FOOTSWITCH -> LED ON / LED OFF: EFFECT and DARK by default (2026-12-03: the light takes the selected
         block's colour, as on the screen), a chosen colour
         otherwise; the value being edited shows on the footswitch; the choice survives a restart; RESET SETTINGS
         brings back the defaults; EFFECT follows the selected effect's colour."""
@@ -107,19 +110,22 @@ class GlobalSettingsTests(unittest.TestCase):
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_chain_size(),1)
     def test_stomp_home_hides_signal_chain(self):
-        """2026-12-10: HOME = STOMP drops SIGNAL CHAIN (the chain grid size) and FOOTSWITCH (BLOCK / CTL, 2026-12-14) from DISPLAY:
-        both act only in CHAIN, which brings them back, one under the other."""
+        """2026-12-10: HOME = STOMP drops SIGNAL CHAIN (the chain grid size) from DISPLAY and FOOTSWITCH (BLOCK / CTL,
+        2026-12-14) from the FOOTSWITCH menu (2026-12-19): both act only in CHAIN, which brings them back."""
         c=self.lib;N=settings_nav
-        def display():
-            N.top(c);N.turn_to(c,N.TOP_DISPLAY);c.ge_press()
+        def display(menu=N.TOP_DISPLAY):
+            N.top(c);N.turn_to(c,menu);c.ge_press()
             return [(N.turn_to(c,p),c.ge_settings_row())[1] for p in range(c.ge_settings_count())]
-        self.open_settings();self.assertEqual(display()[:4],[N.HOME,N.CHAIN,N.FOOTSWITCH,N.LIST])
+        self.open_settings();self.assertEqual(display()[:3],[N.HOME,N.CHAIN,N.LIST])
+        self.assertEqual(display(N.TOP_FOOT)[:2],[N.FOOTSWITCH,N.HOLD])
         self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
         self.assertEqual(c.ge_settings_row(),N.HOME)
-        self.assertEqual(display(),[N.HOME,N.LIST,N.BRIGHT,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(display(),[N.HOME,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
+        self.assertEqual(display(N.TOP_FOOT),[N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])
         self.go_row(N.BRIGHT);self.assertEqual(c.ge_settings_row(),N.BRIGHT);c.ge_paint()
+        self.go_row(N.LED_ON);self.assertEqual(c.ge_settings_row(),N.LED_ON);c.ge_paint()
         self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
-        self.assertEqual(display()[:3],[N.HOME,N.CHAIN,N.FOOTSWITCH]);self.leave()
+        self.assertEqual(display()[:2],[N.HOME,N.CHAIN]);self.assertEqual(display(N.TOP_FOOT)[0],N.FOOTSWITCH);self.leave()
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
         c.ge_turn(c.ge_row_total()-1);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row (the last) returns home
@@ -166,7 +172,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertEqual(c.ge_dsp_global(1),1)
         self.open_settings();self.set_value(CAB,1);self.leave();self.blocks(8);self.settle();self.blocks(8)
         self.assertEqual(c.ge_dsp_global(1),0)
-    def test_preset_view_para_and_foot_step_through_stored_presets(self):
+    def test_preset_view_para_and_foot_step_through_every_place(self):
         c=self.lib
         vals={}
         for i,v in ((2,1200),(5,1500),(9,1900)):
@@ -176,9 +182,11 @@ class GlobalSettingsTests(unittest.TestCase):
         order=[c.ge_order(i) for i in range(9)];c.ge_turn(-(order.index(c.ge_selected())+1))
         self.assertEqual(c.ge_view(),PHOME);self.assertEqual(c.ge_paint(),0)
         self.assertEqual(c.ge_current_preset(),9)                               # the last saved
-        c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),2)     # wraps 10 -> 3
+        c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),10)    # an empty place: an empty chain
+        self.assertEqual([c.ge_actual_type(i) for i in range(9)],[255]*9);self.assertEqual(c.ge_view(),PHOME)
+        self.assertEqual(c.ge_flash_load(1),1);self.settle();c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),2)
         self.assertEqual(c.ge_actual_value(1,0),vals[2]);self.assertEqual(c.ge_view(),PHOME)
-        c.ge_foot();self.settle();self.assertEqual(c.ge_current_preset(),5);self.assertEqual(c.ge_actual_value(1,0),vals[5])
+        [(c.ge_foot(),self.settle()) for _ in range(3)];self.assertEqual(c.ge_current_preset(),5);self.assertEqual(c.ge_actual_value(1,0),vals[5])
         c.ge_turn(1);self.assertEqual(c.ge_view(),CHAIN);self.assertEqual(c.ge_selected(),order[0])   # PARA on: block 1
         c.ge_turn(-1);self.assertEqual(c.ge_view(),PHOME);self.assertEqual(c.ge_paint(),0)
         c.ge_reboot();self.settle()                                             # boots on the chain, not the list
@@ -194,6 +202,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.go_row(RESET);c.ge_press();self.assertEqual(c.ge_view(),SCONFIRM);c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)   # CANCEL default
         self.assertEqual(c.ge_global(0),5)
         c.ge_press();c.ge_turn(1);c.ge_press();self.assertEqual([c.ge_global(i) for i in range(6)],[0,100,0,0,100,0]);self.assertEqual(c.ge_store_preset(0),1)
+        if hasattr(c,'ge_bluetooth_now'):return                                        # with USB audio there is no FACTORY RESET
         self.go_row(FACTORY);c.ge_press();c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),SCONFIRM)   # first YES: asks again
         self.assertEqual(c.ge_paint(),0);self.assertEqual(c.ge_store_preset(0),1)
         c.ge_press();self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_store_preset(0),1)          # second ask: CANCEL default

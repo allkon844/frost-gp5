@@ -57,7 +57,7 @@ class UserBankEditorTests(unittest.TestCase):
             self.assertLessEqual(len(c.ge_bank_label(i)),23)
         self.assertTrue(c.ge_bank_label(3).endswith(b'>'))
         self.assertEqual(c.ge_bank_label(4),b'*IST * / *QUOTE*')
-        self.assertEqual(c.ge_client_bytes(),{6:796,9:1128}[L.N]+24*L.N) # ten-parameter mirrors, dirty masks, edit spacing, atomic enable-mask pending flag and 32i refusal counter
+        self.assertEqual(c.ge_client_bytes(),{6:800,9:1132}[L.N]+24*L.N) # ten-parameter mirrors, dirty masks, edit spacing, atomic enable-mask pending flag, 32i refusal counter and the MEMORY IN USE holder (2026-12-20)
     def test_user_bank_preserves_immutable_retries_for_every_stage(self):
         c=self.lib
         for state in (3,4,5):
@@ -68,7 +68,7 @@ class UserBankEditorTests(unittest.TestCase):
                 self.assertEqual(tuple(c.ge_prepared_word(i) for i in range(12)),saved)
                 c.ge_deliver();self.settle();self.assertEqual(c.ge_actual_revision(),2)
                 self.assertFalse(c.ge_preset_error());self.assertEqual(c.ge_commands(),1)
-                self.assertEqual(c.ge_ir_taps(3),512)
+                self.assertEqual(c.ge_ir_taps(3),8)
     def test_pending_intent_bounds_and_reconnect_discard_uncertain_upload(self):
         c=self.lib;self.assertEqual(c.ge_preset_start(16),0);self.assertEqual(c.ge_queue_raw(0,0,1500),1)
         self.assertEqual(c.ge_preset_start(15),0);self.settle()

@@ -1,7 +1,7 @@
 #ifndef FROST_MIDI_CONTROL_H
 #define FROST_MIDI_CONTROL_H
 /* Channel 1: global bypass CC 0, block on/off CC 1..9, parameters CC 10..99
- * (10 * one-based block + zero-based parameter), utilities CC 100..127.
+ * (10 * one-based block + zero-based parameter), utilities CC 100..127 (113: relative preset step).
  * Channel 16 is the independent footswitch/website transport. */
 #define FROST_MIDI_BLOCKS FROST_SLOT_COUNT
 /* Block-knob CC -> position*10 + parameter, or -1. */
@@ -30,6 +30,7 @@ static unsigned midi_expression_last=255u,midi_expression_assigned;static int mi
 static uint32_t midi_expression_ms;   /* when CC 101 last moved */
 static unsigned midi_preset=255,midi_clock_enabled,midi_clock_ticks,midi_clock_running,midi_tempo_pending;
 static uint32_t midi_tap_mark,midi_clock_mark,midi_clock_last,midi_tempo;
+static uint32_t midi_relative_ms;static int midi_relative_dir;   /* CC 113: the last step (midi_step_preset) */
 static void fsw_reset(void);
 static unsigned led_dirty;static uint32_t led_changed_ms;   /* LED colours from the website, not saved yet */
 /* At boot only: a DSP reconnect (fw_dsp_ready -> midi_init) keeps a colour that is still waiting to be saved. */
@@ -41,6 +42,7 @@ static void midi_init(void)
     expr_want=255u;expr_awaiting=0;expr_next_ms=gp5_ms();
     midi_preset=255;midi_clock_enabled=midi_clock_ticks=midi_clock_running=midi_tempo_pending=0;
     midi_tap_mark=midi_clock_mark=midi_clock_last=midi_tempo=0;
+    midi_relative_ms=0;midi_relative_dir=0;
     midi_tap_tempo=midi_tap_note=midi_tap_target=255u;
     fsw_reset();
 }
@@ -48,7 +50,7 @@ static int midi_editable(void)
 {
     return boot_load_done && editor_editable(&editor) && !editor.recover &&
         !preset_client.state && !capture_client.state && !ir_file_client.state &&
-        !ir_file_client.recover && !fcm_client.state && !global_client.state &&
+        !ir_file_client.recover && !global_client.state &&
         !(files_host_written && (uint32_t)(gp5_ms()-files_host_write_ms)<FROST_STORE_GUARD_MS);
 }
 /* MIDI addresses positions in the visible chain, not internal slot identities. */
@@ -92,10 +94,32 @@ static void midi_clock(unsigned status)
     }
     midi_clock_last=now;
 }
-static int midi_load(unsigned preset)
+/* An empty place loads as an empty chain. */
+static int midi_go(unsigned preset)
 {
-    if(preset>=FROST_PRESETS || !store_preset(preset))return 0;
-    midi_preset=preset;return 1; /* one bounded latest-wins recall mailbox */
+    if(preset>=FROST_PRESETS)return 0;
+    midi_preset=preset;set_want_order=255u;return 1; /* one bounded latest-wins recall mailbox */
+}
+/* A Program Change by number: an empty place is ignored. */
+static int midi_load(unsigned preset){return preset<FROST_PRESETS && store_preset(preset) && midi_go(preset);}
+/* Footswitch, PC 100/101 and CC 113: the previous/next place, from the one already asked for if a load is pending. */
+static void midi_step_preset(int direction)
+{
+    (void)midi_go(preset_beside(midi_preset<FROST_PRESETS?midi_preset:current_preset,direction));
+}
+/* CC 113 (relative preset navigation, after ShimShamSam's PR #67, which used CC 100): 1 = next, 127 = previous
+ * (one detent of 7-bit two's complement); other values, a button release of 0 too, are ignored. Some encoders
+ * send two messages per detent, and one message can reach the pedal twice (its USB port and the website's
+ * controller bridge): the same direction again within 40 ms is the same detent. An ignored message does not
+ * restart the window, so a fast spin still moves (every other message at worst), and a reversal is never dropped. */
+#define MIDI_RELATIVE_MS 40u
+static void midi_relative(unsigned value,uint32_t now)
+{
+    int dir;
+    if(value!=1u && value!=127u)return;
+    dir=value==1u?1:-1;
+    if(dir==midi_relative_dir && now-midi_relative_ms<MIDI_RELATIVE_MS)return;
+    midi_relative_dir=dir;midi_relative_ms=now;midi_step_preset(dir);
 }
 /* External footswitches with three gestures each: tap, double press and hold (2 s). A controller (the M-VAVE
  * Chocolate Plus, set up by the website's Controller page) sends on MIDI channel 16, just before each press, the
@@ -263,7 +287,9 @@ static void fsw_service(uint32_t now)
 }
 /* The website's colour picker, also on channel 16: CC 40 = LED ON colour (0..10), CC 41 = LED OFF colour (0..4), in the
  * order of GLOBAL SETTINGS -> DISPLAY. The footswitch shows it at once; the global settings are saved 1.5 s after the
- * last change, so trying colours does not write the storage at every click. */
+ * last change, so trying colours does not write the storage at every click. CC 45 = GLOBAL SETTINGS -> AUDIO ->
+ * INSTRUMENT (0..63 GTR, 64..127 BASS), from the website's INPUT panel: the INSTR the next added effects start with
+ * (slot_editor.h arm_new_effect), saved the same way. */
 #define FROST_LED_SAVE_MS 1500u
 static void led_service(uint32_t now)
 {
@@ -278,6 +304,7 @@ static void fsw_midi(unsigned cc,unsigned value,uint32_t now)
         else return;
         led_dirty=1;led_changed_ms=now;++generation;return;
     }
+    if(cc==45u){unsigned bass=value>=64u;if(bass!=globals.bass_input || !globals_instrument_kept){   /* an older record: save it so it says GTR */globals.bass_input=bass;led_dirty=1;led_changed_ms=now;++generation;}return;}
     if(cc==42u){unsigned v=value<=6u?value:0u;if(v!=loop_state)++generation;loop_state=v;loop_state_ms=now;return;}   /* the website's looper */
     if(cc==43u){if(value>127u)value=127u;if(144u*value/127u!=144u*loop_pos/127u)++generation;loop_pos=value;return;}  /* its position: redraw when the bar moves */
     if(cc==44u){if(value!=loop_info)++generation;loop_info=value;return;}                                            /* its track and section */
@@ -287,9 +314,37 @@ static void fsw_midi(unsigned cc,unsigned value,uint32_t now)
     if((cc==28u || cc==38u) && value<FROST_FSW){fsw_press(value,now,cc==38u);return;}
     if(cc==29u && value<FROST_FSW)fsw_release(value,now);
 }
+/* CC 114..118, the setlist: the previous / next part, the previous / next song, a song by its number. They work with
+ * LIST = PRESETS too, and wait for a load in progress like a Program Change: each step counts from the one asked for. The first
+ * step after power-on starts the first song. */
+static int setlist_start(unsigned order,unsigned part);
+static int setlist_playing(unsigned order,unsigned part);
+static void midi_setlist(unsigned cc,unsigned value)
+{
+    unsigned o,p;
+    if(!set_count)return;
+    if(cc==118u){if(!value || value>set_count)return;o=value-1u;p=0;}
+    else {
+        if(value<64u)return;
+        o=set_want_order<set_count?set_want_order:set_order;p=set_want_order<set_count?set_want_part:set_part;
+        if((set_want_order<set_count || set_loaded || set_pending) &&
+           !setlist_beside(&o,&p,cc==115u || cc==117u?1:-1,cc>=116u,globals.set_loop==LOOP_SETLIST))return;
+    }
+    set_want_order=o;set_want_part=p;midi_preset=255u;
+}
+static void midi_setlist_service(void)
+{
+    unsigned o=set_want_order,p=set_want_part;
+    if(o==255u || set_pending || !midi_editable() || !fw_editor_ready() || tuner_client.dsp_active || view==TUNER)return;
+    set_want_order=255u;setlist_unpick();
+    if(is_home_view(view) && view!=SETLIST_HOME){if(view==CHAIN || view==STOMP)list_base=view;view=SETLIST_HOME;}
+    ++generation;
+    if(setlist_playing(o,p))return;
+    if(setlist_start(o,p))midi_tempo_pending=midi_clock_enabled && midi_tempo;
+}
 static void midi_service(void)
 {
-    fsw_service(gp5_ms());led_service(gp5_ms());
+    fsw_service(gp5_ms());led_service(gp5_ms());midi_setlist_service();
     /* Finish a short CLEAR/restore handshake instead of the obsolete upload.
      * The one-slot mailbox remains latest-wins while cancellation runs. */
     if(midi_preset<FROST_PRESETS && midi_preset!=current_preset && !preset_client.state &&
@@ -304,16 +359,17 @@ static void midi_service(void)
     }
     if(midi_preset==255u && midi_tempo_pending && midi_editable())midi_tempo_apply(midi_tempo);
 }
-/* A WAH block with EXP ON in the chain (engaged: also switched on). */
+/* A WAH or WHAMMY block with EXP ON in the chain (engaged: also switched on). */
 static int midi_wah_exp(int engaged)
 {
     unsigned i;
     for(i=0;i<FROST_SLOT_COUNT;++i)
-        if(editor.types[i]==FROST_WAH && editor_integer(&editor,i,3)>=1 && (!engaged || editor.desired_enabled[i]))return 1;
+        if((editor.types[i]==FROST_WAH || editor.types[i]==FROST_WHAMMY) &&
+           editor_integer(&editor,i,editor.types[i]==FROST_WAH?3u:2u)>=1 && (!engaged || editor.desired_enabled[i]))return 1;
     return 0;
 }
 /* The expression pedal's input volume for the DSP (0..127, 127 = unity): the pedal
- * while no WAH with EXP ON is switched on and no CC 102/103 target was sent; unity
+ * while no WAH or WHAMMY with EXP ON is switched on and no CC 102/103 target was sent; unity
  * before the pedal first moves. */
 static unsigned midi_input_volume(void)
 {return midi_expression_last<128u && !midi_expression_assigned && !midi_wah_exp(1)?midi_expression_last:127u;}
@@ -325,14 +381,14 @@ void fw_midi_event(const uint8_t *packet)
     if(cin==0x0fu && status>=0xf8u){midi_clock(status);return;}
     if(cin==0x0bu && status==0xbfu && cc<128u && value<128u){fsw_midi(cc,value,now);return;}   /* channel 16: footswitch gestures */
     if(cin==0x0cu && status==0xc0u && cc<128u){
-        if(cc==100u || cc==101u){
-            unsigned from=midi_preset<FROST_PRESETS?midi_preset:current_preset;
-            unsigned next=preset_step(from,cc==101u?1:-1);if(next!=255u)(void)midi_load(next);
-        }else (void)midi_load(cc);
+        if(cc==100u || cc==101u)midi_step_preset(cc==101u?1:-1);
+        else (void)midi_load(cc);
         return;
     }
     if(cin!=0x0bu || status!=0xb0u || cc>=128u || value>=128u)return;
     if(cc==100u){midi_volume=value;return;}
+    if(cc==113u){midi_relative(value,now);return;}
+    if(cc>=114u && cc<=118u){midi_setlist(cc,value);return;}
     if(cc==102u){if(value<FROST_SLOT_COUNT){midi_expression_slot=value;midi_expression_assigned=1;}return;}
     if(cc==103u){if(value<FROST_PARAMETERS){midi_expression_param=value;midi_expression_assigned=1;}return;}
     if(cc==101u){
@@ -342,7 +398,7 @@ void fw_midi_event(const uint8_t *packet)
         if((d==1 && midi_expression_dir<0) || (d==-1 && midi_expression_dir>0))return;
         if(d)midi_expression_dir=d>0?1:-1;
         midi_expression_last=value;midi_expression_ms=now;
-        /* A WAH with EXP ON follows the pedal on the light expression command, even while
+        /* A WAH or WHAMMY with EXP ON follows the pedal on the light expression command, even while
          * switched off (it starts where the foot is). While none is switched on, CC 101 is
          * the input volume (midi_input_volume), or the CC 102/103 target once one is sent. */
         if(midi_wah_exp(0))expr_want=value;
