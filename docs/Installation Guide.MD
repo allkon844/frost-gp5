@@ -15,9 +15,8 @@ Frost replaces the pedal's application firmware. Keep your sounds backed up
 and read the recovery steps below before installing.
 
 The release is one firmware image: `Frost_GP5_<version>.bin`. It includes
-all effect/preset/IR changes, USB audio, USB MIDI and BLE MIDI. USB audio/BLE
-still needs long-session and DAW qualification. Bluetooth provides wireless
-MIDI control; streaming music from a phone is not implemented.
+all effect/preset/IR changes, USB audio, USB MIDI, Bluetooth MIDI and Bluetooth audio.
+USB audio and Bluetooth still need long-session and DAW qualification.
 See [Build Firmware](Build%20Firmware.md) for source builds.
 
 ## 2. Back up your sounds

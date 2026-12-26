@@ -119,7 +119,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #endif
     {SET_HOME,SET_CHAIN,SET_LIST,SET_LOOP,SET_BRIGHT,SET_BACK,255,255,255},
 #ifdef FROST_USB_AUDIO
-    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_BACK,255,255,255,255},
+    {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
 #else
     {SET_FIRMWARE,SET_VERSION,SET_RESET,SET_FACTORY,SET_BACK,255,255,255,255},
 #endif
@@ -1237,6 +1237,10 @@ static void save_service(uint32_t now)
         ++generation;
     }
     if(save_held==255u)globals_service(now);
+#ifdef FROST_BT_OWN
+    bt_classic_service(now);
+    if(save_held==255u && !globals_due)bt_keys_service(now);
+#endif
 }
 static uint32_t load_words[FROST_PRESET_COMPACT_WORDS];
 /* An empty preset slot loads as a stored all-empty preset: every block EMPTY,
@@ -1617,7 +1621,7 @@ static void foot_press(uint32_t now)
 #ifdef FROST_BOOT_SPLASH
     if(!boot_complete)return;
 #endif
-    if(preset_client.state || capture_client.state || (ir_file_client.state && view!=PRESET_HOME))return;
+    if((preset_client.state && view!=TUNER) || capture_client.state || (ir_file_client.state && view!=PRESET_HOME))return;
     last_input_ms=now;
     if(view==TUNER){view=tuner_home;tuner_client.want=0;if(tuner_ref_dirty && globals_save(now))tuner_ref_dirty=0;++generation;return;}
     if(!is_home_view(view)){foot_back();++generation;return;}

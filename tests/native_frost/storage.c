@@ -175,5 +175,9 @@ int main(int c,char **v)
   for(i=0;i<33;++i)if(real[i*4096]==0x47 && !strncmp((char *)real+i*4096+24,"psx",3)){++files;kept+=!memcmp(real+i*4096,host_files+i*4096,4096);}
   printf("   %u presets, %u refused, %u files as before\n",n,refused,kept);check("the pedal's own presets load and stay as they are",n && !refused && files && kept==files);}
  /* factory reset */
+ for(i=20;i<26u;++i)host_files[i*4096u]=0;   /* six more sectors in use */
+ fp_silent=fp_silent_most=0;fp_erases=0;
  globals_factory_erase();check("a factory reset empties the storage",!store_preset(0) && !globals_record() && !globals.factory_state);
+ for(i=0;i<sizeof host_files && host_files[i]==0xff;++i){}check("every sector is blank",i==sizeof host_files);
+ check("the footswitch light hears from it all the time, not once a sector",fp_erases>=6u && fp_silent_most<=2u);
  printf("%s\n",bad?"FAILED":"PASSED");return bad;}

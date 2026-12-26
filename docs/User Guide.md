@@ -8,12 +8,12 @@ Frost provides a nine-slot signal chain, amp heads, native NAM captures,
 cabinet IRs, editable presets, a tuner, and songs/setlist navigation. Once your
 sounds and setlist are saved, the pedal works without the website connected.
 
-The release firmware includes **USB audio and Bluetooth MIDI** alongside all
-effect, preset and IR changes; see the [build guide](Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
-Short device checks cover USB recording/playback and BLE MIDI reception.
-USB audio/BLE remains experimental; long-session stability and heavy-chain load
-still need qualification. Bluetooth phone-audio streaming is not implemented.
+The release firmware includes **USB audio, Bluetooth audio and Bluetooth MIDI**
+alongside all effect, preset and IR changes; see the [build guide](Build%20Firmware.md).
+It adds stereo 16-bit recording/playback at 48 kHz, music from a phone and BLE MIDI
+control. Short device checks cover USB recording/playback, phone music and BLE MIDI
+reception. USB audio and Bluetooth remain experimental; long-session stability and
+heavy-chain load still need qualification.
 
 ## 1. Get started
 
@@ -29,7 +29,7 @@ browser tabs using the device.
 
 **Try the demo** lets you explore the live editor without changing a pedal.
 
-### USB audio and BLE MIDI
+### USB audio and Bluetooth
 
 Frost enumerates as **GP-5 Open FW** for USB audio and MIDI. Select
 48,000 Hz / 16-bit stereo in the computer's recording/playback application.
@@ -46,15 +46,39 @@ track for each input, then re-amp or mix the dry one. What you hear from the ped
 not change. Set it back to **STEREO** (default) for a normal recording and for the
 website's Looper, which would otherwise loop the dry guitar on one side.
 
-Bluetooth advertises as **Frost** with the BLE MIDI service. Connect through
-a BLE MIDI client; normal Bluetooth audio pairing is not the MIDI connection.
-Use the same CC/program-change mappings as USB. Firmware updates remain USB-only.
+The pedal shows up as two Bluetooth devices: **Frost MIDI** for control and
+**Frost Audio** for music. Both can be connected at the same time, one device each.
+
+**Frost MIDI:** connect through a BLE MIDI client or the website, not in the phone's
+Bluetooth settings. Use the same CC/program-change mappings as USB. Firmware updates remain USB-only.
 In **GLOBAL SETTINGS → SYSTEM → BLUETOOTH**, choose **ON** (default) or
-**OFF**. OFF stops advertising, disconnects the BLE MIDI client and clears
-queued Bluetooth MIDI; USB MIDI and USB audio continue. ON resumes advertising
-without a restart. Leave settings with BACK to save the choice across restarts.
-This switch controls BLE MIDI; Bluetooth music playback from a phone is not
-implemented in Frost.
+**OFF**. OFF disconnects both and clears queued Bluetooth MIDI; USB MIDI and USB
+audio continue. ON brings both back without a restart. Leave settings with BACK to
+save the choice across restarts.
+
+#### Play music from a phone
+
+1. In **GLOBAL SETTINGS → SYSTEM**, turn **BLUETOOTH** to **OFF**, wait a moment and
+   turn it back to **ON**. A new device can now pair for two minutes. A pedal that has
+   no paired device also allows this after each start.
+2. In the phone's or computer's Bluetooth settings, choose **Frost Audio**. If it is
+   not there at once, wait up to 20 seconds and search again. There is no code to enter.
+3. Play music and set its volume on the phone.
+
+The music is mixed into the pedal's outputs after the effects, like USB playback. It
+does not go through your chain and is not in the USB recording. USB playback goes
+first: while the computer plays, the phone's music is not heard. With **MONITOR** set
+to **OFF**, your guitar is silent while music plays; keep it **ON** to play along.
+
+The pedal remembers up to four paired devices, also after it is switched off. Connect
+again from the phone; the pedal does not call it. A factory reset forgets them all;
+then also remove **Frost Audio** from the phone's Bluetooth settings. Backups do not
+contain the pairings. Pairing asks for no code, so pair where nobody else is likely to
+connect during those two minutes.
+
+Bluetooth audio is new and experimental. It was tested with one phone and one computer,
+close to the pedal; an iPhone, longer distances and long sessions have not been
+qualified. Music arrives with a delay, so use USB for anything that must be in time.
 
 For DAW monitoring, open **GLOBAL SETTINGS → AUDIO → DIRECT MONITORING**.
 Choose **OFF** to hear only the computer's USB playback, including your VST
@@ -1344,9 +1368,15 @@ and exits.
 | TAP TEMPO | **TEMPO LED** (tempo light) | ON (default), OFF | With TAP TEMPO ON: ON flashes the footswitch light yellow on the beat of a tempo effect |
 | SYSTEM | **FW** | FROST | Read-only |
 | SYSTEM | **VER** | the installed version | Read-only |
-| SYSTEM | **BLUETOOTH** | ON (default), OFF | ON enables BLE MIDI; OFF stops advertising and disconnects clients. Saved globally |
+| SYSTEM | **BLUETOOTH** | ON (default), OFF | ON enables Bluetooth MIDI and music; OFF disconnects both. Turning it ON lets a new phone pair for two minutes. Saved globally |
 | SYSTEM | **RESET** (reset settings) | asks first | Reset global preferences while retaining stored sounds and songs |
 | SYSTEM | **FACTORY** (factory reset) | asks first | Erase user presets, models, cabinets, songs and settings after confirmation |
+
+To do a full factory reset, back up the GP-5 in
+[Frost Studio](Website%20Guide.md#back-up-everything) first. Then go to
+**GLOBAL SETTINGS → SYSTEM → FACTORY**. Select **YES** at **ERASE EVERYTHING?**,
+then **ERASE ALL** at **ERASE AMPS AND IRS TOO?**. The factory presets return
+after the reset. Use **SYSTEM → RESET** to restore only global settings.
 
 Global EQ follows the complete effect chain, consumes no effect slot and stays
 the same when switching presets. It also remains active during MIDI global
@@ -1370,8 +1400,9 @@ USB MIDI controllers can recall presets, switch blocks, control parameters
 and expression, tap tempo, open the tuner, change scene masks, bypass globally
 and supply MIDI Clock. Blocks 7–9 have their own CC numbers (block on/off
 CC 7–9, a second scene CC 107). Use channel 1 and the mappings in
-[MIDI commands](MIDI%20Command.md). A Chocolate Plus uses its USB host port;
-controllers without a host need a computer or compatible MIDI host/router.
+[MIDI commands](MIDI%20Command.md). A Chocolate Plus connects
+by itself [over Bluetooth](MIDI%20Command.md#chocolate-plus-over-bluetooth) or uses
+its USB host port; controllers without a host need a computer or compatible MIDI host/router.
 These new functions require physical testing with your controller setup.
 
 The website's **Presets → Load** button also recalls a saved sound without
@@ -1406,8 +1437,10 @@ not a firmware image.
 | DSP LIMIT | The chain would overload the audio processor; replace a heavy effect (see section 3) |
 | MEMORY IN USE | The new block needs a memory another block holds (SHARES WITH names it): two delays, two reverbs of the REVERB/SPACE/SPRING kind, or a pair the delay memory cannot hold (see A delay beside a reverb that uses the delay memory) |
 | The computer sees no GP-5 audio device | The release includes USB audio. Check the installed version, USB data cable and computer audio-device settings |
-| A phone cannot find the GP-5 over Bluetooth | Set SYSTEM → BLUETOOTH to ON and connect through a BLE MIDI client to Frost; ordinary Bluetooth audio pairing is not supported |
-| The phone or computer lists the pedal as **OpenGP5** | Earlier images gave that name after connecting and the device kept it. Remove (forget) the pedal in its Bluetooth settings or MIDI app and connect again: it shows as **Frost** |
+| A phone cannot find the GP-5 over Bluetooth | Set SYSTEM → BLUETOOTH to ON. For control, connect to **Frost MIDI** through a BLE MIDI client. For music, turn BLUETOOTH OFF and ON again, then choose **Frost Audio** in the phone's Bluetooth settings within two minutes |
+| Phone music plays but the guitar is silent | Set AUDIO → MONITOR to ON |
+| Frost Audio is paired but does not connect | Forget it on the phone, turn SYSTEM → BLUETOOTH OFF and ON and pair again |
+| The phone or computer lists the pedal as **OpenGP5** | Earlier images gave that name after connecting and the device kept it. Remove (forget) the pedal in its Bluetooth settings or MIDI app and connect again: it shows as **Frost MIDI** (**Frost** in versions without Bluetooth audio) |
 
 This is the initial preview firmware. Not every hardware setup and heavy chain has been
 qualified. Report firmware version, OS/browser, guitar/pickups, audio

@@ -48,7 +48,7 @@ class GlobalSettingsTests(unittest.TestCase):
         self.assertEqual(rows[2],[N.HOME,N.CHAIN,N.LIST,N.LOOP,N.BRIGHT,N.BACK])
         self.assertEqual(rows[3],[N.FOOTSWITCH,N.HOLD,N.LED_ON,N.LED_OFF,N.BACK])   # the footswitch settings, out of DISPLAY
         self.assertEqual(rows[4],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
-        self.assertEqual(rows[5],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+([N.RESET] if hasattr(c,"ge_bluetooth_now") else [N.RESET,N.FACTORY])+[N.BACK])
+        self.assertEqual(rows[5],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
         c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,5))   # BACK -> top, on SYSTEM
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual(c.ge_settings_menu(),5)
         settings_nav.turn_to(c,4);c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,4))   # on TAP TEMPO
@@ -202,7 +202,6 @@ class GlobalSettingsTests(unittest.TestCase):
         self.go_row(RESET);c.ge_press();self.assertEqual(c.ge_view(),SCONFIRM);c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)   # CANCEL default
         self.assertEqual(c.ge_global(0),5)
         c.ge_press();c.ge_turn(1);c.ge_press();self.assertEqual([c.ge_global(i) for i in range(6)],[0,100,0,0,100,0]);self.assertEqual(c.ge_store_preset(0),1)
-        if hasattr(c,'ge_bluetooth_now'):return                                        # with USB audio there is no FACTORY RESET
         self.go_row(FACTORY);c.ge_press();c.ge_turn(1);c.ge_press();self.assertEqual(c.ge_view(),SCONFIRM)   # first YES: asks again
         self.assertEqual(c.ge_paint(),0);self.assertEqual(c.ge_store_preset(0),1)
         c.ge_press();self.assertEqual(c.ge_view(),SETTINGS);self.assertEqual(c.ge_store_preset(0),1)          # second ask: CANCEL default

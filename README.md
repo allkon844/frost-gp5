@@ -49,7 +49,8 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 - **USB audio:** stereo 16-bit 48 kHz recording/playback and a saved Direct
   Monitoring switch. DAW/backend compatibility remains under test.
 - **Bluetooth MIDI:** receive BLE MIDI with a saved Bluetooth on/off switch.
-  Phone/computer music streaming is not implemented.
+- **Bluetooth audio:** play along with music from a phone or computer, mixed into
+  the pedal's outputs. It works beside Bluetooth MIDI. New and experimental.
 - **Browser tools:** live editing with named model/cabinet selectors, a shared
   **NAMs & IRs** library with import, rename and download, preset management
   and patch loading, backups and USB firmware installation.
@@ -63,12 +64,12 @@ still take time to load. Storage writes can briefly interrupt audio.
 The latest transition changes have passed focused device telemetry checks,
 but click-free switching and professional live use remain unqualified.
 
-The release firmware includes **USB audio and Bluetooth MIDI** alongside all
-effect, preset and IR changes; see the [build guide](docs/Build%20Firmware.md).
-It adds stereo 16-bit recording/playback at 48 kHz and BLE MIDI control.
-Short device checks cover USB recording/playback and BLE MIDI reception.
-USB audio/BLE remains experimental; long-session stability and heavy-chain load
-still need qualification. Bluetooth phone-audio streaming is not implemented.
+The release firmware includes **USB audio, Bluetooth audio and Bluetooth MIDI**
+alongside all effect, preset and IR changes; see the [build guide](docs/Build%20Firmware.md).
+It adds stereo 16-bit recording/playback at 48 kHz, music from a phone and BLE MIDI
+control. Short device checks cover USB recording/playback, phone music and BLE MIDI
+reception. USB audio and Bluetooth remain experimental; long-session stability and
+heavy-chain load still need qualification.
 
 ## Getting started
 

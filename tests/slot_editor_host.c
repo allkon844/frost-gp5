@@ -65,6 +65,7 @@ static unsigned host_backlight=100;void gp5_backlight_duty(unsigned percent){hos
 int gp5_flash_erase_begin(uint32_t a,uint32_t budget){(void)budget;return gp5_flash_erase(a);}
 int gp5_flash_program_begin(uint32_t a,const uint32_t *src,unsigned n,uint32_t budget){(void)budget;return (a&255u)+n>256u?-1:gp5_flash_program(a,src,n);}
 int gp5_flash_service(uint32_t budget){(void)budget;return 0;}
+void led_set_effect(uint32_t on){(void)on;}
 #endif
 #define FROST_SLOT_EDITOR 1
 #include "../firmware/controller/firmware.c"

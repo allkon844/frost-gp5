@@ -49,10 +49,10 @@ and read the pedal again. Hard reload with Ctrl+Shift+R after a website update.
 It is useful for exploring the interface, not for judging the sound or testing
 real hardware compatibility. Use the connection control to disconnect when
 finished. Listen through the GP-5's normal audio output; only the [Looper](#looper)
-records the pedal's USB audio in the browser. The release firmware includes USB audio and BLE MIDI,
+records the pedal's USB audio in the browser. The release firmware includes USB audio, Bluetooth audio and BLE MIDI,
 as described in the [build guide](Build%20Firmware.md);
-other recording and playback use a computer audio application. BLE MIDI does not
-stream phone audio.
+other recording and playback use a computer audio application. For music
+from a phone see the [User Guide](User%20Guide.md#play-music-from-a-phone).
 
 <p align="center"><img src="../assets/docs/website-connect.webp" alt="Frost Studio welcome screen with Install Frost first as the main blue button and Already installed? Connect GP-5 below" width="760"><br><sub>First visit: install Frost first; connecting an existing Frost pedal is the secondary action</sub></p>
 
@@ -83,8 +83,7 @@ and a full control panel for the selected block. The inspector gradient and
 its header icon follow that effect's category colour. Input and output markers show
 the signal direction on wider screens. Knobs use larger blue value arcs.
 The welcome screen separates installation from connecting an existing Frost
-pedal or trying the demo. On phones, navigation scrolls horizontally;
-the signal chain scrolls horizontally to keep its controls usable. Keyboard
+pedal or trying the demo. Keyboard
 shortcuts appear below the active editor. In demo mode, use **Firmware** in
 the navigation to reach the installer.
 
@@ -92,6 +91,23 @@ The **Skin** picker beside it changes the look of the Editor's drawn gear and
 panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
 that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
+
+On a phone, Flat Lite and Flat Noir work like an app: one large pedal per screen
+that slides sideways, a full-screen effect library and menu (the button at the foot
+names the page), and long pages split in sections picked at the top. They open on
+the demo; **Bluetooth** or **USB cable** in the menu switch to the pedal, and where
+the browser blocks Bluetooth the button explains how to allow it.
+
+On a phone, the Frost skin has a short bar at the top with the connection state and
+**Bluetooth**, and the pages in a bar at the bottom (at the left with the phone on its
+side); **Menu** there has the other pages, **USB cable**, the skin and the language. In
+the Editor the compact signal chain slides sideways. Tap a block to show its
+**Knobs**, including its bypass, CTL and move controls. Switching between blocks
+in **Knobs** keeps your scroll position. Tap **Effects**
+to browse or add effects, and use the **Effect category** dropdown to narrow
+the list. **Save to slot** and **Save as…** stay above the page
+navigation while you edit, with an **Unsaved changes** label when there are live
+edits to save. In Presets, tap a preset to open its chain.
 
 Each effect keeps its category colour, the same as on the pedal's
 screen: orange overdrive, red distortion, green delay, purple reverb, cyan
@@ -168,10 +184,10 @@ removes an inserted effect again in one step. Removing an effect closes the
 gap. After an insert or a move, the pedal's screen lists the effects in the
 same order, followed by the free blocks.
 
-In the Frost skin, each loaded effect card has a small **CTL** button at its
-top left. Click it to include or remove that block from the preset's footswitch
-CTL group without opening its inspector or changing the selected block. The
-button and inspector CTL state stay in sync. Firmware without CTL support
+On desktop in the Frost skin, each loaded effect card has a small **CTL**
+button at its top left. Click it to include or remove that block from the
+preset's footswitch CTL group without changing the selected block. On mobile,
+tap a block and use **CTL** in its controls. Firmware without CTL support
 shows the button disabled. Save the preset to keep the assignment.
 
 To change the order, **drag a block** onto another position. The other blocks
@@ -478,7 +494,7 @@ value, and these actions:
 
 - **Open in Editor** (or double-click the row): load the preset and go to the
   Editor. Unsaved live edits are replaced; the page asks first when it knows
-  you edited from this page. Close the tuner and finish file transfers first.
+  you edited from this page. Finish file transfers first.
   Edits made only on the pedal cannot be detected by the page.
 - **Rename** (the pencil beside the name): up to 16 characters.
 - **Export:** save the preset as a `.frostpreset` file, for sharing or
@@ -560,6 +576,8 @@ counts are on the website's `stats.html` page, with **Download CSV**.
 ### Back up everything
 
 Click **Back up everything** and keep the downloaded `.frostbackup` file.
+If some files on the pedal cannot be read, the page says so and the file name
+ends in `-incomplete`: do not restore that one, reconnect and back up again.
 It contains stored presets, AMP models, IRs, global settings and songs/setlist.
 Use a dated backup before firmware updates or large reorganizations.
 
@@ -740,5 +758,8 @@ available. Website deployment does not update a connected pedal.
 
 The editor also connects over Bluetooth LE in Chrome or Edge on a computer or
 Android (not on iPhone or iPad). On the GP-5 turn on **SYSTEM > BLUETOOTH**,
-open the page, press **Bluetooth** and choose **Frost**. It is slower than USB.
+open the page, press **Bluetooth** and choose **Frost MIDI** (**Frost** in versions without Bluetooth
+audio). **Frost Audio** is for music only. It is slower than USB. The pedal keeps one
+Bluetooth MIDI connection at a time: if **Frost MIDI** is not in the list, disconnect other
+controllers and apps from it.
 Firmware installation still needs a USB cable.
