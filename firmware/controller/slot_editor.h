@@ -77,7 +77,8 @@ enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_R
        SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME,
        NAM_LIST, IR_LIST /* the NAM model and CAB IR pickers, lists like PRESETS */,
        PRESET_NAME /* PRESETS -> NAME: the name editor */, METRO,
-       SNAKE /* GLOBAL SETTINGS -> SNAKE: snake.h */ };
+       SNAKE /* GLOBAL SETTINGS -> SNAKE: snake.h */,
+       CRYPT /* GLOBAL SETTINGS -> CRYPT: crypt.h */ };
 static FrostEditor editor;
 static FrostPresetClient preset_client;
 static FrostCaptureClient capture_client;
@@ -95,7 +96,7 @@ static unsigned foot_down,foot_long,foot_pending,tuner_ref_dirty,tuner_ref_unloc
 static uint32_t foot_down_ms;
 static unsigned tuner_home;                      /* the home view to return to */
 /* Stage 2b: global settings menu, home screens, long press (docs/User%20Guide.md). */
-enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_METRO, SET_SNAKE, SET_ROWS };
+enum { SET_IN_GAIN, SET_OUT_LEVEL, SET_OUT_MODE, SET_CAB, SET_BRIGHT, SET_HOME, SET_HOLD, SET_VERSION, SET_RESET, SET_FACTORY, SET_EQ_BASS, SET_EQ_MIDDLE, SET_EQ_TREBLE, SET_TAP_NOTE, SET_TEMPO_LIGHT, SET_TAP_TEMPO, SET_TAP_TARGET, SET_BACK, SET_FOOTSWITCH, SET_FIRMWARE, SET_DIRECT_MONITOR, SET_BLUETOOTH, SET_LED_ON, SET_LED_OFF, SET_CHAIN, SET_LIST, SET_USB_REC, SET_INSTRUMENT, SET_LOOP, SET_METRO, SET_SNAKE, SET_CRYPT, SET_ROWS };
 #define FROST_LONG_PRESS_MS 700u
 #define FROST_HOME_RETURN_MS 15000u
 /* FOOTSWITCH -> LED ON / LED OFF (global_settings.h FROST_LED_*): names on screen and colours (0..32 per channel).
@@ -112,7 +113,7 @@ static const uint32_t led_off_rgb[FROST_LED_OFF_CHOICES]={0u,GP5_LED(0,0,0),GP5_
 enum { SM_TOP, SM_AUDIO, SM_DISPLAY, SM_SYSTEM, SM_EQ, SM_TAP, SM_FOOT, SM_MENUS };
 enum { SE_METRO=32, SE_AUDIO, SE_DISPLAY, SE_SYSTEM, SE_EQ, SE_TAP, SE_FOOT };
 static const uint8_t settings_menus[SM_MENUS][9]={
-    {SE_METRO,SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_SNAKE,SET_BACK,255},
+    {SE_METRO,SE_AUDIO,SE_DISPLAY,SE_FOOT,SE_TAP,SE_SYSTEM,SET_SNAKE,SET_CRYPT,SET_BACK},
 #ifdef FROST_USB_AUDIO
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_DIRECT_MONITOR,SET_INSTRUMENT,SET_BACK,255},
 #else
@@ -556,6 +557,7 @@ static void settings_select(unsigned menu,unsigned pos)
 {settings_menu=menu;settings_pos=pos;settings_row=settings_entry()<SET_ROWS?settings_entry():SET_BACK;}
 /* Lists (presets, effect picker): no hint line at the bottom; the title row, and an error message in its place. */
 #include "snake.h"
+#include "crypt.h"
 #define LIST_ALERT COLOR(240,212,82)
 static void list_title(const char *title,const char *message)
 {
@@ -677,14 +679,14 @@ static uint16_t part_color(const char *name,unsigned index)
 }
 static void render_stage2b(const char *message)
 {
-    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP","SNAKE"};
+    static const char *const labels[SET_ROWS]={"INPUT GAIN","OUTPUT LEVEL","OUTPUT MODE","CAB OVERRIDE","BRIGHTNESS","HOME SCREEN","FOOTSWITCH HOLD","VERSION","RESET SETTINGS","FACTORY RESET","GLOBAL BASS","GLOBAL MIDDLE","GLOBAL TREBLE","TAP NOTE","TEMPO LIGHT","TAP TEMPO","TAP TARGET","BACK","FOOTSWITCH","FIRMWARE","DIRECT MONITORING","BLUETOOTH","LED ON","LED OFF","SIGNAL CHAIN","LIST","USB RECORDING","INSTRUMENT","SETLIST LOOP","SNAKE","CRYPT"};
     static const char *const menus[]={"AUDIO","DISPLAY","SYSTEM","GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     static const char *const titles[SM_MENUS]={"GLOBAL SETTINGS","AUDIO","DISPLAY","SYSTEM","AUDIO / GLOBAL EQ","TAP TEMPO","FOOTSWITCH"};
     unsigned i;char value[24];
     if(view==SETTINGS || view==SETTINGS_VALUE){
         /* three big rows, no hint line; the labels short for the screen (the settings are unchanged) */
         static const char *const shorts[SET_ROWS]={"INPUT","OUTPUT","MODE","CAB OVR","BRIGHT","HOME","HOLD","VER","RESET","FACTORY",
-            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","METRO","SNAKE"};
+            "BASS","MIDDLE","TREBLE","NOTE","TEMPO LED","TAP TEMPO","TARGET","BACK","FOOTSW","FW","MONITOR","BLUETOOTH","LED ON","LED OFF","CHAIN","LIST","REC","INSTR","LOOP","METRO","SNAKE","CRYPT"};
         unsigned count=settings_count(settings_menu),first=settings_pos>=3?settings_pos-2:0;
         (void)labels;
         list_title(titles[settings_menu],message);
@@ -696,7 +698,7 @@ static void render_stage2b(const char *message)
             }
             if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1);continue;}
             settings_value(e,value);
-            setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,e==SET_SNAKE);
+            setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,e==SET_SNAKE || e==SET_CRYPT);
         }
     }else if(view==SETTINGS_CONFIRM){
         /* the question in the title (yellow), the answers as big rows */
@@ -907,6 +909,7 @@ static void render(void)
     if(view>=SETTINGS && view<=SETLIST_HOME){render_stage2b(message);return;}
     if(view==METRO){metro_render();return;}
     if(view==SNAKE){snake_draw();return;}
+    if(view==CRYPT){crypt_draw();return;}
     if(view==CHAIN){
         /* no title bar in any size (2026-12-05): the blocks fill the screen; the preset (or the setlist) is the LIST
          * screen, a PARA stop before block 1; an error shows in a strip at the bottom */
@@ -1142,6 +1145,7 @@ static unsigned loop_light(uint32_t now)
 }
 unsigned fw_active(void)
 {
+    if(view==CRYPT && !loop_state)return crypt.state==CRYPT_DEAD || crypt.hurt?GP5_LED(32,0,0):crypt.flash?FROST_LED_YELLOW:GP5_LED(0,12,20);
     if(view==SNAKE && !loop_state)return snake.state==SNAKE_OVER && !snake.won?GP5_LED(32,0,0):snake.state==SNAKE_PLAY && snake.bonus!=SNAKE_NONE?FROST_LED_YELLOW:GP5_LED(0,20,8);
     unsigned on=editor.desired_enabled[selected],slot=tap_mode?tap_slot:selected,beat;uint32_t now;
     if(loop_state){now=gp5_ms();if((uint32_t)(now-loop_state_ms)<FROST_LOOP_KEEP_MS)return loop_light(now);loop_state=0;}
@@ -1611,6 +1615,7 @@ static void foot_back(void)
     case METRO:if(!metro_cancel())view=SETTINGS;break;
     case SETTINGS_VALUE:case SETTINGS_CONFIRM:view=SETTINGS;settings_confirm=0;factory_stage=0;break;
     case SNAKE:view=SETTINGS;break;
+    case CRYPT:if(crypt_foot_leaves())view=SETTINGS;break;
     case PRESETS:view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;break;
     case VALUE:case TYPE_CATEGORY:view=PARAMETERS;break;
     case TYPE_MODEL:view=TYPE_CATEGORY;break;
@@ -1771,6 +1776,7 @@ static void settings_press(void)
         if(entry>=SE_AUDIO)settings_select(settings_submenu(entry),0);
         else if(settings_row==SET_BACK)settings_up();
         else if(settings_row==SET_SNAKE){view=SNAKE;snake_open();}
+        else if(settings_row==SET_CRYPT){view=CRYPT;crypt_open();}
         else if(settings_row==SET_VERSION || settings_row==SET_FIRMWARE){}
         else if(settings_row==SET_RESET || settings_row==SET_FACTORY){view=SETTINGS_CONFIRM;settings_confirm=0;factory_stage=0;}
         else view=SETTINGS_VALUE;
@@ -1835,6 +1841,7 @@ static void home_turn(int detents)
 }
 void fw_para_release(void)
 {
+    crypt.held=0;
     if(view==METRO){metro_release(gp5_ms());++generation;return;}
     if(!para_down)return;
     para_down=0;
@@ -1911,6 +1918,7 @@ void fw_para_push(void)
     if(is_home_view(view)){para_down=1;para_long=0;para_down_ms=now;return;}   /* decided on release / after the hold time */
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_press();++generation;return;}
     if(view==SNAKE){snake_press(now);++generation;return;}
+    if(view==CRYPT){crypt_press(now);++generation;return;}
     if(view==CHAIN){view=PARAMETERS;parameter=0;param_head=1;}
     else if(view==PRESETS){
         if(preset_choice==FROST_PRESETS){view=presets_from_home?home_view():PARAMETERS;presets_from_home=0;}
@@ -2008,6 +2016,7 @@ void fw_para_turn(int detents)
     if(view==METRO){metro_turn(detents,gp5_ms());++generation;return;}
     if(view==SETTINGS || view==SETTINGS_VALUE || view==SETTINGS_CONFIRM){settings_turn(detents);++generation;return;}
     if(view==SNAKE){snake_turn(detents,gp5_ms());++generation;return;}
+    if(view==CRYPT){crypt_turn(detents);return;}
     if(view==TUNER){int r;if(!tuner_ref_unlocked)return;r=detents>20?450:detents< -20?425:(int)globals.tuner_ref+detents;globals.tuner_ref=(unsigned)(r<425?425:r>450?450:r);tuner_ref_dirty=1;tuner_client_update(&tuner_client,globals.tuner_ref);++generation;return;}
     if(view==CHAIN || view==STOMP || view==PRESET_HOME || view==SETLIST_HOME){
         if(view==SETLIST_HOME && set_count)setlist_pick(detents);   /* the songs; a press goes to the blocks */
@@ -2083,6 +2092,7 @@ int fw_draw(unsigned knob,int force)
         foot_hold_tick(now);
         if(view==METRO && metro_tick(now))++generation;
         if(view==SNAKE && snake_tick(now))++generation;
+        if(view==CRYPT){unsigned r=crypt_tick(now);if(r){++generation;if(r==2u)view=SETTINGS;}}
         if(view==CHAIN && globals.home!=HOME_CHAIN && !para_down && !foot_down && (uint32_t)(now-last_input_ms)>=FROST_HOME_RETURN_MS && editor_editable(&editor)){view=home_view();++generation;}
         /* The boot preset is written by last_preset_service once playing pauses. */
         {uint32_t old_crc=set_crc,old_addr=set_addr,old_epoch=set_epoch;unsigned old_count=set_count;setlist_refresh();
