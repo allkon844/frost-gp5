@@ -29,6 +29,7 @@ enum { HOLD_TUNER, HOLD_BACK, HOLD_SONG, HOLDS };
 /* Setlists share the unused tail of glb-0. No extra storage sector. */
 static uint32_t globals_record(void)
 {uint32_t d=store_group(FROST_GLB_FIRM,"glb-0",FROST_GLOBAL_GROUP_BYTES);return d?d:store_group(FROST_GLB_FIRM,"glb-0",FROST_GLB_BYTES);}
+#define SNAKE_MAZES 4u                    /* snake.h */
 enum { FOOT_BLOCK, FOOT_CTL, FOOT_AB };   /* FOOTSWITCH -> FOOTSW: what a tap does on the CHAIN home */
 typedef struct {
     int eq_db[3];                    /* output BASS/MIDDLE/TREBLE, -12..12 dB */
@@ -57,6 +58,7 @@ typedef struct {
     unsigned list_mode;              /* DISPLAY -> LIST: LIST_PRESETS (default) or LIST_SETLIST, the screen before block 1 */
     unsigned ab_preset;              /* FOOTSWITCH = A/B: the other preset of the pair, as last written, 255 = none */
     unsigned bass_input;             /* AUDIO -> INSTRUMENT: the INSTR a newly added effect starts with, 0 GTR (default), 1 BASS (slot_editor.h arm_new_effect) */
+    unsigned snake_best[SNAKE_MAZES];   /* SNAKE: the best score in each maze (snake.h) */
 } FrostGlobals;
 /* FOOTSWITCH -> LED ON / LED OFF choices (slot_editor.h led_colour). EFFECT follows the selected effect's category colour. */
 enum { FROST_LED_ON_MINT, FROST_LED_ON_GREEN, FROST_LED_ON_BLUE, FROST_LED_ON_ICE, FROST_LED_ON_PURPLE, FROST_LED_ON_PINK, FROST_LED_ON_RED, FROST_LED_ON_ORANGE, FROST_LED_ON_YELLOW, FROST_LED_ON_WHITE, FROST_LED_ON_EFFECT, FROST_LED_ON_CHOICES };
@@ -73,11 +75,11 @@ static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:
 static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (globals.usb_rec?FROST_GLOBAL_USB_DRY:0u) | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
-{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;}
+{g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->usb_rec=0;g->last_preset=255;g->tuner_ref=440;g->foot_hold=HOLD_TUNER;g->set_loop=LOOP_SONG;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;g->ab_preset=255;g->bass_input=0;for(unsigned i=0;i<SNAKE_MAZES;++i)g->snake_best[i]=0;}
 static int globals_valid(const FrostGlobals *g)
 {return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=2 && g->usb_rec<=1u && g->cab_override<=1 &&
         g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<HOLDS && g->set_loop<LOOPS && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=FOOT_AB && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS && (g->ab_preset<FROST_PRESETS || g->ab_preset==255) && g->bass_input<=1u;}
-/* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 loop+1 @32 hold=song @33 | 0... | crc32 @60 */
+/* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 usb_rec+1 @28 A/B @29 A/B pair+1 @30 instrument+1 @31 loop+1 @32 hold=song @33 | 0... | snake best 4 x u16 @52 | crc32 @60 */
 static unsigned globals_instrument_kept;   /* the record holds INSTRUMENT (byte 31): an older one needs a save even when the choice is the same */
 static void globals_read(void)
 {
@@ -109,6 +111,7 @@ static void globals_read(void)
     g.usb_rec=FROST_FILE_AT(d)[28]?FROST_FILE_AT(d)[28]-1u:0u;                    /* older record = stereo */
     g.ab_preset=FROST_FILE_AT(d)[30]?FROST_FILE_AT(d)[30]-1u:255u;                /* older record = none yet */
     g.bass_input=FROST_FILE_AT(d)[31]?FROST_FILE_AT(d)[31]-1u:0u;                 /* older record = GTR */
+    for(unsigned i=0;i<SNAKE_MAZES;++i)g.snake_best[i]=FROST_FILE_AT(d)[52u+2u*i]|((unsigned)FROST_FILE_AT(d)[53u+2u*i]<<8);
     if(g.home==HOME_PRESET || g.home==HOME_SETLIST){g.list_mode=g.home==HOME_SETLIST?LIST_SETLIST:LIST_PRESETS;g.home=HOME_CHAIN;}   /* older homes: the chain with that LIST */
     if(globals_valid(&g)){globals=g;globals_instrument_kept=FROST_FILE_AT(d)[31]!=0u;}
 }
@@ -146,6 +149,7 @@ static int globals_write(uint32_t now)
     store_buf[30]=globals.ab_preset<FROST_PRESETS?(uint8_t)(globals.ab_preset+1u):0u;
     store_buf[31]=(uint8_t)(globals.bass_input+1u);
     store_buf[28]=(uint8_t)(globals_kept_rec+1u);
+    for(i=0;i<SNAKE_MAZES;++i){store_buf[52u+2u*i]=(uint8_t)globals.snake_best[i];store_buf[53u+2u*i]=(uint8_t)(globals.snake_best[i]>>8);}
     frost_wire_put32(store_buf+60,store_crc_ram(store_buf,60));
     {uint32_t d=globals_record();for(i=0;d && i<FROST_GLB_BYTES && FROST_FILE_AT(d)[i]==store_buf[i];++i){}if(d && i==FROST_GLB_BYTES)return 1;}   /* nothing new */
     store_group_name(name,'g','l','b',0);

@@ -154,7 +154,7 @@ def host_tests(work, source, stage, files):
     run(*cc, "-I", shim, "-I", source / "tests/stubs", *include, tests / "screens.c", "-lm", "-o", work / "screens-host",
         cwd=work)
     run(work / "screens-host", *files, screens, cwd=work, env=env)
-    for name in ("storage", "factory", "foot", "midi", "web", "keys"):
+    for name in ("storage", "factory", "foot", "midi", "web", "snake", "keys"):
         run(*checked, "-O2", "-I", shim, "-I", source / "tests/stubs", *include, tests / f"{name}.c", "-lm", "-o", work / f"{name}-host",
             cwd=work)
         run(work / f"{name}-host", *files, screens, cwd=work, env=env)

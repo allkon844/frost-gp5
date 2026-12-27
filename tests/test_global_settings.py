@@ -32,11 +32,11 @@ class GlobalSettingsTests(unittest.TestCase):
     def leave(self):
         c=self.lib;self.go_row(BACK);c.ge_press();self.settle()
     def test_menu_tree_audio_display_system_and_eq_submenu(self):
-        """32k: GLOBAL SETTINGS lists AUDIO, DISPLAY, FOOTSWITCH (2026-12-19), TAP TEMPO, SYSTEM and BACK; GLOBAL EQ
+        """32k: GLOBAL SETTINGS lists AUDIO, DISPLAY, FOOTSWITCH (2026-12-19), TAP TEMPO, SYSTEM, SNAKE and BACK; GLOBAL EQ
         is a submenu of AUDIO; BACK and the footswitch go up one level, back to
         the entry that was opened."""
         c=self.lib;self.open_settings()
-        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,7))
+        self.assertEqual((c.ge_settings_menu(),c.ge_settings_count()),(0,8))
         rows={}
         for top in range(1,6):
             settings_nav.top(c);settings_nav.turn_to(c,top);c.ge_press()
